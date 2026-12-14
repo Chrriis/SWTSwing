@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>org.eclipse.platform</groupId>
+  <artifactId>org.eclipse.swt.swing.parent</artifactId>
+  <version>3.133.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>SWTSwing Reactor</name>
+  <description>SWTSwing bundles and snippet launcher</description>
+  <url>https://github.com/Chrriis/SWTSwing</url>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>21</maven.compiler.release>
+    <swt.version>3.135.0</swt.version>
+    <swtswing.bundle.version>3.133.1.vswtswing</swtswing.bundle.version>
+    <tycho.version>5.0.4</tycho.version>
+    <!-- Resolve as Swing so p2 does not require the native GTK or Win32 SWT fragment. -->
+    <tycho.target.os>linux</tycho.target.os>
+    <tycho.target.ws>swing</tycho.target.ws>
+    <tycho.target.arch>x86_64</tycho.target.arch>
+  </properties>
+
+  <modules>
+    <module>SWTSwing</module>
+    <module>SWTSwingPreferences</module>
+    <module>SWTSwingTests</module>
+  </modules>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.eclipse.platform</groupId>
+        <artifactId>org.eclipse.swt.swing</artifactId>
+        <version>${swtswing.bundle.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <repositories>
+    <repository>
+      <id>eclipse-2026-09</id>
+      <url>https://download.eclipse.org/releases/2026-09</url>
+      <layout>p2</layout>
+    </repository>
+  </repositories>
+
+  <build>
+    <extensions>
+      <extension>
+        <groupId>org.eclipse.tycho</groupId>
+        <artifactId>tycho-maven-plugin</artifactId>
+        <version>${tycho.version}</version>
+      </extension>
+    </extensions>
+    <plugins>
+      <plugin>
+        <groupId>org.eclipse.tycho</groupId>
+        <artifactId>target-platform-configuration</artifactId>
+        <version>${tycho.version}</version>
+        <configuration>
+          <pomDependencies>ignore</pomDependencies>
+          <environments>
+            <environment>
+              <os>${tycho.target.os}</os>
+              <ws>${tycho.target.ws}</ws>
+              <arch>${tycho.target.arch}</arch>
+            </environment>
+          </environments>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

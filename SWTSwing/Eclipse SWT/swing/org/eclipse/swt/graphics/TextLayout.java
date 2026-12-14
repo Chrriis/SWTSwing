@@ -52,6 +52,7 @@ public final class TextLayout extends Resource {
 	StyleItem[][] runs;
 	int[] lineOffset, lineY, lineWidth;
 	int verticalIndentInPoints;
+	FontMetrics fixedLineMetrics;
 
 	static class StyleItem {
 		TextStyle style;
@@ -244,7 +245,11 @@ void computeRuns (GC gc) {
 			StyleItem lastRun = runs[line][lineRunCount - 1];
 			this.lineWidth[line] = lineWidth;
 			line++;
-			lineY[line] = lineY[line - 1] + ascent + descent + lineSpacingInPoints;
+			if (fixedLineMetrics != null) {
+				lineY[line] = lineY[line - 1] + fixedLineMetrics.getHeight() + lineSpacingInPoints;
+			} else {
+				lineY[line] = lineY[line - 1] + ascent + descent + lineSpacingInPoints;
+			}
 			lineOffset[line] = lastRun.start + lastRun.length;
 			lineRunCount = lineWidth = 0;
 			ascent = Math.max(0, this.ascent);
@@ -823,6 +828,10 @@ public FontMetrics getLineMetrics (int lineIndex) {
 	checkLayout();
 	computeRuns(null);
 	if (!(0 <= lineIndex && lineIndex < runs.length)) SWT.error(SWT.ERROR_INVALID_RANGE);
+	if (fixedLineMetrics != null) {
+		return FontMetrics.internal_new(fixedLineMetrics.getAscent(), fixedLineMetrics.getDescent(),
+				fixedLineMetrics.getAverageCharWidth(), fixedLineMetrics.getLeading(), fixedLineMetrics.getHeight());
+	}
 	GC gc = new GC(device);
 	gc.setFont(this.font != null ? this.font : device.getSystemFont());
 	FontMetrics metrics = gc.getFontMetrics();
@@ -855,6 +864,28 @@ public FontMetrics getLineMetrics (int lineIndex) {
 	}
 	gc.dispose();
 	return FontMetrics.internal_new(ascent, descent, 0, 0, ascent + descent);
+}
+
+/**
+ * Sets fixed line metrics for the receiver. When set, every line uses the
+ * supplied metrics regardless of the fonts used by individual text runs.
+ *
+ * @param metrics the metrics to use for every line, or null to restore the
+ *        normal calculated metrics
+ *
+ * @exception SWTException <ul>
+ *    <li>ERROR_GRAPHIC_DISPOSED - if the receiver has been disposed</li>
+ * </ul>
+ */
+public void setFixedLineMetrics (FontMetrics metrics) {
+	checkLayout();
+	if (metrics == null) {
+		fixedLineMetrics = null;
+	} else {
+		fixedLineMetrics = FontMetrics.internal_new(metrics.getAscent(), metrics.getDescent(),
+				metrics.getAverageCharWidth(), metrics.getLeading(), metrics.getHeight());
+	}
+	freeRuns();
 }
 
 /**

@@ -32,7 +32,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Locale;
@@ -337,15 +337,35 @@ public class SnippetLauncherUI extends JFrame {
 	
 	protected void setSelectedSnippet(Snippet snippet) {
 		selectedSnippet = snippet;
-		if(snippet == null) {
+		if (snippet == null) {
 			viewSourceButton.setEnabled(false);
-			launchButton.setEnabled(false);
-		} else {
-			viewSourceButton.setEnabled(true);
-			launchButton.setEnabled(true);
+			launchButton.setEnabled(process != null);
+			viewSourceButton.setToolTipText(null);
+			launchButton.setToolTipText(null);
+			return;
 		}
+		String path = snippetPath(snippet.getNumber());
+		boolean sourceAvailable = getSnippetSourceFile(path) != null || getClass().getResource(path + ".java") != null;
+		boolean classAvailable = getClass().getResource(path + ".class") != null;
+		viewSourceButton.setEnabled(sourceAvailable);
+		launchButton.setEnabled(process != null || classAvailable);
+		viewSourceButton.setToolTipText(sourceAvailable ? null : "Source is unavailable in this SWT release");
+		launchButton.setToolTipText(process != null || classAvailable ? null : "Snippet is unavailable in this launcher build");
 	}
-	
+
+	private static String snippetPath(int number) {
+		return "/org/eclipse/swt/snippets/Snippet" + number;
+	}
+
+	private File getSnippetSourceFile(String path) {
+		String sourceDirectory = System.getProperty("swt.defaultSourcePath");
+		if (sourceDirectory == null) {
+			return null;
+		}
+		File file = new File(sourceDirectory, path.substring(1) + ".java");
+		return file.isFile() ? file : null;
+	}
+
 	protected static final Color UNDETERMINED_COLOR = Color.LIGHT_GRAY;
 	protected static final Color WORKING_COLOR = new Color(0, 200, 0);
 	protected static final Color PARTIALLY_WORKING_COLOR = new Color(250, 230, 0);
@@ -586,11 +606,11 @@ public class SnippetLauncherUI extends JFrame {
 	}
 
 	protected void launchSnippet() {
-		if(selectedSnippet == null) {
-			return;
-		}
 		if(process != null) {
 			process.destroy();
+			return;
+		}
+		if(selectedSnippet == null || !launchButton.isEnabled()) {
 			return;
 		}
 		launchButton.setText(TERMINATE_TEXT);
@@ -670,6 +690,7 @@ public class SnippetLauncherUI extends JFrame {
 						SwingUtilities.invokeLater(new Runnable() {
 							public void run() {
 								launchButton.setText(LAUNCH_TEXT);
+								setSelectedSnippet(selectedSnippet);
 							}
 						});
 						break;
@@ -685,18 +706,16 @@ public class SnippetLauncherUI extends JFrame {
 			return;
 		}
 		int number = selectedSnippet.getNumber();
-		try {
+		String path = snippetPath(number);
+		File file = getSnippetSourceFile(path);
+		try (InputStream input = file == null ? getClass().getResourceAsStream(path + ".java") : new FileInputStream(file)) {
+			if (input == null) {
+				return;
+			}
+			SourcePane sourcePane = new SourcePane(new InputStreamReader(input, StandardCharsets.UTF_8));
 			JFrame sourceFrame = new JFrame("Snippet" + number + ".java");
 			sourceFrame.setIconImage(SOURCE_ICON.getImage());
 			sourceFrame.setLocationByPlatform(true);
-			String defaultSourcePath = System.getProperty("swt.defaultSourcePath");
-			Reader reader;
-			if(defaultSourcePath != null) {
-			  reader = new InputStreamReader(new FileInputStream(defaultSourcePath + "/org/eclipse/swt/snippets/Snippet" + number + ".java"));
-			} else {
-			  reader = new InputStreamReader(getClass().getResourceAsStream("/org/eclipse/swt/snippets/Snippet" + number + ".java"));
-			}
-			SourcePane sourcePane = new SourcePane(reader);
 			sourceFrame.getContentPane().add(new JScrollPane(sourcePane), BorderLayout.CENTER);
 			sourceFrame.setSize(800, 600);
 			sourceFrame.setVisible(true);

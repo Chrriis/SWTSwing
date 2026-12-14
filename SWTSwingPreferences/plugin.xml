@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+   <extension
+         point="org.eclipse.ui.preferencePages">
+      <!-- General > Appearance -->
+      <page
+            category="org.eclipse.ui.preferencePages.Views"
+            class="org.eclipse.swt.swing.preferences.SWTSwingPreferencePage"
+            id="org.eclipse.swt.swing.preferences.page"
+            name="SWTSwing">
+      </page>
+   </extension>
+   <extension point="org.eclipse.ui.startup">
+      <startup class="org.eclipse.swt.swing.preferences.SWTSwingFontStartup"/>
+      <startup class="org.eclipse.swt.swing.preferences.EditorColorStartup"/>
+   </extension>
+</plugin>

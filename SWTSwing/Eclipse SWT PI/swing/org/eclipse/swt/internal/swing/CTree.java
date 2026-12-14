@@ -790,7 +790,11 @@ class CTreeImplementation extends JScrollPane implements CTree {
 			return;
 		}
 		Rectangle bounds = getCellRect(index, 0, true);
-		bounds.width = treeTable.getWidth();
+		// Scroll vertically only, like native SWT: the cell starts at the node's indentation, so a
+		// rectangle from there to the full width would scroll a tree wider than its viewport to the right.
+		Rectangle visibleRect = treeTable.getVisibleRect();
+		bounds.x = visibleRect.x;
+		bounds.width = visibleRect.width;
 		bounds.height = treeTable.getRowHeight(index);
 		treeTable.scrollRectToVisible(bounds);
 	}

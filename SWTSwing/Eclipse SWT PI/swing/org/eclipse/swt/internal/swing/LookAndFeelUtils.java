@@ -22,6 +22,8 @@ import org.eclipse.swt.SWT;
 
 public class LookAndFeelUtils {
 
+	private static volatile Font systemFont;
+
 	protected LookAndFeelUtils() {}
 	
 	public static LookAndFeel getLookAndFeel() {
@@ -29,10 +31,12 @@ public class LookAndFeelUtils {
 	}
 	
 	public static Font getSystemFont() {
-		if(getLookAndFeel() instanceof MetalLookAndFeel) {
-			return MetalLookAndFeel.getSystemTextFont();
-		}
-		return UIManager.getFont("Label.font");
+		Font font = systemFont;
+		return font != null ? font : new Font(Font.DIALOG, Font.PLAIN, 12);
+	}
+
+	public static void setSystemFont(Font font) {
+		systemFont = font;
 	}
 	
 	public static Color getFocusColor() {

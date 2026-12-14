@@ -173,8 +173,33 @@ public Widget (Widget parent, int style) {
 public void addListener (int eventType, Listener listener) {
 	checkWidget();
 	if (listener == null) error (SWT.ERROR_NULL_ARGUMENT);
+	_addListener (eventType, listener);
+}
+
+void _addListener (int eventType, Listener listener) {
 	if (eventTable == null) eventTable = new EventTable ();
 	eventTable.hook (eventType, listener);
+}
+
+void _removeListener (int eventType, Listener listener) {
+	if (eventTable == null) return;
+	eventTable.unhook (eventType, listener);
+}
+
+/**
+ * Adds a typed listener for one or more event types.
+ *
+ * @param listener the listener which should be notified
+ * @param eventTypes the event types to listen for
+ */
+@SuppressWarnings("removal")
+protected void addTypedListener (java.util.EventListener listener, int... eventTypes) {
+	checkWidget();
+	if (listener == null) error (SWT.ERROR_NULL_ARGUMENT);
+	TypedListener typedListener = new TypedListener (listener);
+	for (int eventType : eventTypes) {
+		_addListener (eventType, typedListener);
+	}
 }
 
 /**
@@ -602,6 +627,15 @@ public Listener[] getListeners (int eventType) {
 	return eventTable.getListeners(eventType);
 }
 
+@SuppressWarnings("removal")
+public <L extends java.util.EventListener> java.util.stream.Stream<L> getTypedListeners (int eventType, Class<L> listenerType) {
+	return java.util.Arrays.stream(getListeners(eventType))
+			.filter(TypedListener.class::isInstance)
+			.map(listener -> ((TypedListener) listener).eventListener)
+			.filter(listenerType::isInstance)
+			.map(listenerType::cast);
+}
+
 Menu getMenu () {
 	return null;
 }
@@ -957,6 +991,22 @@ public void removeListener (int eventType, Listener listener) {
  * @see #addListener
  */
 protected void removeListener (int eventType, SWTEventListener listener) {
+	checkWidget();
+	if (listener == null) error (SWT.ERROR_NULL_ARGUMENT);
+	if (eventTable == null) return;
+	eventTable.unhook (eventType, listener);
+}
+
+/**
+ * Removes a typed listener from the collection of listeners for the given event type.
+ * The typed listener is matched against the listener wrapped by the internal
+ * {@link TypedListener} instance.
+ *
+ * @param eventType the type of event to listen for
+ * @param listener the listener which should no longer be notified
+ */
+@SuppressWarnings("removal")
+protected void removeTypedListener (int eventType, java.util.EventListener listener) {
 	checkWidget();
 	if (listener == null) error (SWT.ERROR_NULL_ARGUMENT);
 	if (eventTable == null) return;

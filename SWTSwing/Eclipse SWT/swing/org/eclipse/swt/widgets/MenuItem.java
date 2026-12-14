@@ -20,6 +20,8 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
+import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerListener;
 
 import javax.swing.AbstractButton;
 import javax.swing.ImageIcon;
@@ -32,6 +34,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JSeparator;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 
@@ -816,6 +819,7 @@ public void setMenu (Menu menu) {
 	}
 	JMenu menuHandle = (JMenu)handle;
 	JPopupMenu popupMenu = menuHandle.getPopupMenu();
+	installRepackOnChange(popupMenu);
 	popupMenu.removeAll();
 	/* Assign the new menu */
 	Menu oldMenu = this.menu;
@@ -831,6 +835,35 @@ public void setMenu (Menu menu) {
 		menu.handle = popupMenu;
 	}
 //	parent.destroyAccelerators ();
+}
+
+static final String REPACK_LISTENER_KEY = "swtRepackOnChange";
+
+/**
+ * JFace fills sub menus when they are about to show, partly asynchronously. Swing sizes the popup
+ * when it is shown and does not resize it for items added later, so the first time the sub menu
+ * would appear empty (with zero size). Re-pack a visible popup whenever its content changes.
+ */
+static void installRepackOnChange(final JPopupMenu popupMenu) {
+	if (popupMenu.getClientProperty(REPACK_LISTENER_KEY) != null) return;
+	popupMenu.putClientProperty(REPACK_LISTENER_KEY, Boolean.TRUE);
+	popupMenu.addContainerListener(new ContainerListener() {
+		boolean scheduled;
+		public void componentAdded(ContainerEvent e) { schedule(); }
+		public void componentRemoved(ContainerEvent e) { schedule(); }
+		void schedule() {
+			if (scheduled || !popupMenu.isVisible()) return;
+			scheduled = true;
+			SwingUtilities.invokeLater(() -> {
+				scheduled = false;
+				if (popupMenu.isVisible()) {
+					popupMenu.pack();
+					popupMenu.revalidate();
+					popupMenu.repaint();
+				}
+			});
+		}
+	});
 }
 
 boolean setRadioSelection (boolean value) {

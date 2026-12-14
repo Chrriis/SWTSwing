@@ -139,9 +139,38 @@ public TransferData[] getSupportedTypes() {
 //	return data;
 }
 
-DataFlavor byteArrayDataFlavor = new DataFlavor(byte[].class, "Bytes");
+DataFlavor byteArrayDataFlavor;
+private boolean computingDataFlavor;
 
+/**
+ * Each subclass gets its own flavor, derived from its type name, so that
+ * isSupportedType distinguishes e.g. PluginTransfer from LocalSelectionTransfer
+ * (DataFlavor equality only compares MIME type and representation class).
+ */
 protected DataFlavor getDataFlavor() {
+	if (byteArrayDataFlavor == null) {
+		String typeName = null;
+		if (!computingDataFlavor) {
+			computingDataFlavor = true;
+			try {
+				// Subclasses override getTypeNames; the default implementation calls back into getDataFlavor.
+				String[] names = getTypeNames();
+				if (names != null && names.length > 0) typeName = names[0];
+			} finally {
+				computingDataFlavor = false;
+			}
+		}
+		if (typeName == null) {
+			if (computingDataFlavor) return new DataFlavor(byte[].class, "Bytes");
+			typeName = getClass().getName();
+		}
+		String subType = "x-swt-" + typeName.replaceAll("[^A-Za-z0-9.+-]", "_");
+		try {
+			byteArrayDataFlavor = new DataFlavor("application/" + subType + "; class=\"[B\"", typeName);
+		} catch (IllegalArgumentException e) {
+			byteArrayDataFlavor = new DataFlavor(byte[].class, typeName);
+		}
+	}
 	return byteArrayDataFlavor;
 }
 
@@ -160,18 +189,19 @@ protected void javaToNative (final Object object, TransferData transferData) {
 	if (!checkByteArray(object) && !isSupportedType(transferData)) {
 		DND.error(DND.ERROR_INVALID_DATA);
 	}
+	final DataFlavor flavor = getDataFlavor();
 	transferData.transferable = new Transferable() {
-		public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException, IOException {
-			if(flavor != byteArrayDataFlavor) {
-				throw new UnsupportedFlavorException(flavor);
+		public Object getTransferData(DataFlavor requested) throws UnsupportedFlavorException, IOException {
+			if(!flavor.equals(requested)) {
+				throw new UnsupportedFlavorException(requested);
 			}
 			return object;
 		}
 		public DataFlavor[] getTransferDataFlavors() {
-			return new DataFlavor[] {byteArrayDataFlavor};
+			return new DataFlavor[] {flavor};
 		}
-		public boolean isDataFlavorSupported(DataFlavor flavor) {
-			return flavor == byteArrayDataFlavor;
+		public boolean isDataFlavorSupported(DataFlavor requested) {
+			return flavor.equals(requested);
 		}
 	};
 }

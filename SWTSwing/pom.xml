@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<parent>
+		<groupId>org.eclipse.platform</groupId>
+		<artifactId>org.eclipse.swt.swing.parent</artifactId>
+		<version>3.133.0-SNAPSHOT</version>
+		<relativePath>../pom.xml</relativePath>
+	</parent>
+
+	<artifactId>org.eclipse.swt.swing</artifactId>
+	<version>3.133.1.vswtswing</version>
+	<packaging>eclipse-plugin</packaging>
+
+	<name>SWTSwing</name>
+	<description>SWT implementation running on Swing</description>
+
+	<properties>
+		<!-- Look and feel shipped inside the fragment (Bundle-ClassPath) so
+		that -Dswt.swing.laf can name it.
+         FlatLaf loads its UI delegates through its own class loader, which rules out
+		the boot class path. -->
+		<flatlaf.version>3.8</flatlaf.version>
+	</properties>
+
+	<!-- PDE/m2e needs the SWT API baseline on non-Windows workstations.
+       Tycho resolves bundle dependencies from the p2 target platform. -->
+	<dependencies>
+		<dependency>
+			<groupId>org.eclipse.platform</groupId>
+			<artifactId>org.eclipse.swt.win32.win32.x86_64</artifactId>
+			<version>${swt.version}</version>
+			<scope>provided</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<!-- Extract the Maven SWT fragment and use it as the source for the
+           non-native compatibility jar. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<version>3.8.1</version>
+				<executions>
+					<execution>
+						<id>unpack-swt-platform</id>
+						<phase>generate-resources</phase>
+						<goals>
+							<goal>unpack</goal>
+						</goals>
+						<configuration>
+							<artifactItems>
+								<artifactItem>
+									<groupId>org.eclipse.platform</groupId>
+									<artifactId>
+										org.eclipse.swt.win32.win32.x86_64</artifactId>
+									<version>${swt.version}</version>
+									<outputDirectory>
+										${project.build.directory}/swt-platform</outputDirectory>
+								</artifactItem>
+							</artifactItems>
+						</configuration>
+					</execution>
+					<execution>
+						<id>copy-flatlaf</id>
+						<phase>process-resources</phase>
+						<goals>
+							<goal>copy</goal>
+						</goals>
+						<configuration>
+							<artifactItems>
+								<artifactItem>
+									<groupId>com.formdev</groupId>
+									<artifactId>flatlaf</artifactId>
+									<version>${flatlaf.version}</version>
+									<destFileName>flatlaf.jar</destFileName>
+									<outputDirectory>
+										${project.build.outputDirectory}</outputDirectory>
+								</artifactItem>
+							</artifactItems>
+						</configuration>
+					</execution>
+					<execution>
+						<id>copy-intellij-themes</id>
+						<phase>process-resources</phase>
+						<goals>
+							<goal>copy</goal>
+						</goals>
+						<configuration>
+							<artifactItems>
+								<artifactItem>
+									<groupId>com.formdev</groupId>
+									<artifactId>flatlaf-intellij-themes</artifactId>
+									<version>${flatlaf.version}</version>
+									<destFileName>flatlaf-intellij-themes.jar</destFileName>
+									<outputDirectory>
+										${project.build.outputDirectory}</outputDirectory>
+								</artifactItem>
+							</artifactItems>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<version>3.1.0</version>
+				<executions>
+					<execution>
+						<id>create-swt-compat-jar</id>
+						<phase>generate-resources</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<mkdir
+									dir="${project.build.directory}/generated-resources/lib" />
+								<jar
+									destfile="${project.build.directory}/generated-resources/lib/swt-compat.jar"
+									duplicate="preserve">
+									<fileset
+										dir="${project.build.directory}/swt-platform">
+										<exclude name="META-INF/**" />
+										<exclude
+											name="org/eclipse/swt/internal/win32/**" />
+										<exclude
+											name="org/eclipse/swt/internal/gtk/**" />
+										<exclude
+											name="org/eclipse/swt/internal/cocoa/**" />
+										<exclude
+											name="org/eclipse/swt/internal/gdip/**" />
+										<exclude
+											name="org/eclipse/swt/internal/carbon/**" />
+										<exclude
+											name="org/eclipse/swt/internal/motif/**" />
+										<exclude
+											name="org/eclipse/swt/internal/opengl/**" />
+										<exclude
+											name="org/eclipse/swt/internal/ole/**" />
+										<exclude name="org/eclipse/swt/ole/**" />
+										<exclude name="library/**" />
+										<exclude name="**/*.dll" />
+										<exclude name="**/*.so" />
+										<exclude name="**/*.dylib" />
+										<exclude name="**/*.jnilib" />
+										<exclude
+											name="org/eclipse/swt/internal/C.class" />
+										<exclude
+											name="org/eclipse/swt/internal/Library.class" />
+										<exclude
+											name="org/eclipse/swt/internal/OS.class" />
+									</fileset>
+								</jar>
+								<!-- Merge the compatibility classes into the
+								main output
+                     before the normal compiler output is packaged. Existing
+                     SWTSwing classes are never overwritten. -->
+								<unzip
+									src="${project.build.directory}/generated-resources/lib/swt-compat.jar"
+									dest="${project.build.outputDirectory}"
+									overwrite="false">
+									<patternset>
+										<exclude name="META-INF/**" />
+										<exclude
+											name="org/eclipse/swt/internal/gdip/**" />
+										<exclude
+											name="org/eclipse/swt/internal/opengl/**" />
+									</patternset>
+								</unzip>
+							</target>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+
+		</plugins>
+	</build>
+</project>

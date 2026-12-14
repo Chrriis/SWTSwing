@@ -1,0 +1,30 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: SWTSwing SWT compatibility fragment
+Bundle-SymbolicName: org.eclipse.swt.swing; singleton:=true
+Bundle-Version: 3.133.1.vswtswing
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Fragment-Host: org.eclipse.swt;bundle-version="[3.128.0,4.0.0)"
+Bundle-ClassPath: ., flatlaf.jar, flatlaf-intellij-themes.jar
+SWT-WS: swing
+SWT-OS: any
+SWT-Arch: any
+Eclipse-PlatformFilter: (osgi.ws=swing)
+Automatic-Module-Name: org.eclipse.swt.swing
+Export-Package: org.eclipse.swt,
+ org.eclipse.swt.accessibility,
+ org.eclipse.swt.awt,
+ org.eclipse.swt.browser,
+ org.eclipse.swt.custom,
+ org.eclipse.swt.dnd,
+ org.eclipse.swt.events,
+ org.eclipse.swt.graphics,
+ org.eclipse.swt.internal;x-internal:=true,
+ org.eclipse.swt.internal.image;x-internal:=true,
+ org.eclipse.swt.internal.swing;x-internal:=true,
+ org.eclipse.swt.layout,
+ org.eclipse.swt.opengl,
+ org.eclipse.swt.printing,
+ org.eclipse.swt.program,
+ org.eclipse.swt.swtswing,
+ org.eclipse.swt.widgets

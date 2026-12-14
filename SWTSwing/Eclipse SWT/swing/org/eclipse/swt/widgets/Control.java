@@ -1307,6 +1307,24 @@ public int getOrientation () {
 }
 
 /**
+ * Returns the text direction of the receiver, which will be one of the
+ * constants <code>SWT.LEFT_TO_RIGHT</code> or <code>SWT.RIGHT_TO_LEFT</code>.
+ *
+ * @return the text direction style
+ *
+ * @exception SWTException <ul>
+ *    <li>ERROR_WIDGET_DISPOSED - if the receiver has been disposed</li>
+ *    <li>ERROR_THREAD_INVALID_ACCESS - if called from a different thread</li>
+ * </ul>
+ *
+ * @since 3.102
+ */
+public int getTextDirection() {
+	checkWidget ();
+	return style & (SWT.LEFT_TO_RIGHT | SWT.RIGHT_TO_LEFT);
+}
+
+/**
  * Returns the receiver's parent, which must be a <code>Composite</code>
  * or null when the receiver is a shell that was created with null or
  * a display for a parent.
@@ -1967,6 +1985,10 @@ public void pack (boolean changed) {
  * @since 3.105
  */
 public void requestLayout () {
+	// SWT lays the control and its ancestors out through the shell. Swing's revalidate() alone never reaches
+	// SWT layouts such as e4's TrimmedPartLayout, so a trim bar that gained children kept its 0x0 bounds
+	// until some unrelated full layout ran - which is why minimized stacks had no trim bar after a maximize.
+	getShell ().requestDeferredLayout (this);
 	handle.revalidate();
 }
 

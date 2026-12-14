@@ -554,6 +554,25 @@ public void drawImage(Image image, int x, int y) {
 }
 
 /**
+ * Draws the given image in the receiver at the specified
+ * coordinates, scaling it to the specified width and height.
+ *
+ * @param image the image to draw
+ * @param x the x coordinate of where to draw
+ * @param y the y coordinate of where to draw
+ * @param width the destination width
+ * @param height the destination height
+ */
+public void drawImage(Image image, int x, int y, int width, int height) {
+	if (handle == null) SWT.error(SWT.ERROR_GRAPHIC_DISPOSED);
+	if (image == null) SWT.error(SWT.ERROR_NULL_ARGUMENT);
+	if (image.isDisposed()) SWT.error(SWT.ERROR_INVALID_ARGUMENT);
+	if (width < 0 || height < 0) SWT.error(SWT.ERROR_INVALID_ARGUMENT);
+	if (width == 0 || height == 0) return;
+	drawImage(image, 0, 0, -1, -1, x, y, width, height, false);
+}
+
+/**
  * Copies a rectangular area from the source image into a (potentially
  * different sized) rectangular area in the receiver. If the source
  * and destination areas are of differing sizes, then the source

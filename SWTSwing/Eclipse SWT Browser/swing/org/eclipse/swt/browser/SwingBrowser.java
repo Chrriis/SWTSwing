@@ -148,6 +148,17 @@ public void processEvent(EventObject e) {
 			for (int i = 0; i < locationListeners.length; i++) {
 				locationListeners[i].changed(newEvent);
 			}
+			// Pages are loaded synchronously, so a changed location means the page is complete.
+			// Clients such as the Oomph notification view only show the browser after completed().
+			ProgressEvent progressEvent = new ProgressEvent(browser);
+			progressEvent.display = browser.getDisplay();
+			progressEvent.widget = browser;
+			progressEvent.current = 1;
+			progressEvent.total = 1;
+			ProgressListener[] listeners = progressListeners;
+			for (int i = 0; i < listeners.length; i++) {
+				listeners[i].completed(progressEvent);
+			}
 		}
 	} catch(Throwable t) {
 		UIThreadUtils.storeException(t);

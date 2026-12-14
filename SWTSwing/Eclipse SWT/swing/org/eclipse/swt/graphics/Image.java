@@ -158,6 +158,30 @@ public Image(Device device, int width, int height) {
 }
 
 /**
+ * Constructs an image by drawing into a graphics context.
+ *
+ * @param device the device on which to create the image
+ * @param imageGcDrawer the callback used to draw the image
+ * @param width the width of the image
+ * @param height the height of the image
+ */
+public Image (Device device, ImageGcDrawer imageGcDrawer, int width, int height) {
+	this (device, width, height);
+	if (imageGcDrawer == null) SWT.error (SWT.ERROR_NULL_ARGUMENT);
+	GC gc = new GC (this, imageGcDrawer.getGcStyle());
+	try {
+		imageGcDrawer.drawOn (gc, width, height);
+		ImageData data = getImageData ();
+		if (data == null) SWT.error (SWT.ERROR_INVALID_ARGUMENT);
+		imageGcDrawer.postProcess (data);
+		handle = null;
+		init (this.device, this, data);
+	} finally {
+		gc.dispose ();
+	}
+}
+
+/**
  * Constructs a new instance of this class based on the
  * provided image, with an appearance that varies depending
  * on the value of the flag. The possible flag values are:

@@ -18,6 +18,8 @@ import java.awt.Container;
 import java.awt.Insets;
 import java.awt.Window;
 
+import javax.swing.JScrollBar;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 
 import org.eclipse.swt.SWT;
@@ -181,6 +183,24 @@ public Rectangle getClientArea () {
 //	int scrolledHandle = scrolledHandle ();
 //	OS.GetClientRect (scrolledHandle, rect);
 //	return new Rectangle (0, 0, rect.right, rect.bottom);
+}
+
+/*
+ * Tables and trees use the inner JTable as client area. It is only as wide as its
+ * columns (and 0 before Swing lays it out), whereas SWT reports the visible width,
+ * which e.g. JFace TableLayout distributes to the columns.
+ */
+Rectangle adjustToViewportWidth (Rectangle area) {
+	if (!(handle instanceof JScrollPane)) return area;
+	JScrollPane scrollPane = (JScrollPane)handle;
+	Insets insets = scrollPane.getInsets ();
+	int width = scrollPane.getWidth () - insets.left - insets.right;
+	JScrollBar verticalBar = scrollPane.getVerticalScrollBar ();
+	if (verticalBar != null && verticalBar.isVisible ()) {
+		width -= verticalBar.getPreferredSize ().width;
+	}
+	area.width = Math.max (0, width);
+	return area;
 }
 
 /**

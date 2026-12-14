@@ -148,6 +148,11 @@ public class UIThreadUtils {
 
 	public static int exclusiveSectionCount = 0;
 	public static final Object UI_LOCK = new Object();
+	private static volatile Thread exclusiveDispatchThread;
+
+	public static Thread getExclusiveDispatchThread() {
+		return exclusiveDispatchThread;
+	}
 
 	public static void swtSync(Display display, Runnable runnable) {
 		try {
@@ -176,6 +181,7 @@ public class UIThreadUtils {
 					UI_LOCK.wait();
 				} catch(Exception e) {
 				}
+				exclusiveDispatchThread = Thread.currentThread();
 			}
 		}
 	}
@@ -188,6 +194,7 @@ public class UIThreadUtils {
 		synchronized(UI_LOCK) {
 			exclusiveSectionCount--;
 			if(exclusiveSectionCount == 0) {
+				exclusiveDispatchThread = null;
 				UI_LOCK.notify();
 			}
 		}

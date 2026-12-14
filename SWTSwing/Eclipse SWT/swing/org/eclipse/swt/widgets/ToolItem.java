@@ -554,7 +554,9 @@ public void setControl (Control control) {
 		handle.remove(this.control.handle);
 	}
 	this.control = control;
-	handle.add(control.handle);
+	if (control != null) {
+		handle.add(control.handle);
+	}
 	handle.invalidate();
 	handle.validate();
 	handle.repaint();

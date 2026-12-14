@@ -33,36 +33,79 @@ public class DisabledStatePanel extends JPanel {
 
 	protected Control control;
 
+	/**
+	 * Set by {@link #release()}, so that a reattachment scheduled before the release does nothing afterwards.
+	 */
+	protected boolean isReleased;
+
 	protected HierarchyListener hierarchyListener = new HierarchyListener() {
 		public void hierarchyChanged(HierarchyEvent e) {
-			long changedFlags = e.getChangeFlags();
-			if((changedFlags & HierarchyEvent.HIERARCHY_CHANGED) != 0) {
-				Component component = control.handle;
-				Container parent = component.getParent();
-				boolean isRevalidationNeeded = false;
-				if(parent != null) {
-					parent.add(component);
-					checkFocus();
-					isRevalidationNeeded = true;
-				} else {
-					parent = getParent();
-					if(parent != null) {
-						parent.remove(DisabledStatePanel.this);
-						isRevalidationNeeded = true;
+			if((e.getChangeFlags() & HierarchyEvent.HIERARCHY_CHANGED) != 0) {
+				// AWT delivers hierarchy events from inside its loop over a container's children. Changing the
+				// component tree right here shrinks the list it is walking and ends in an
+				// IndexOutOfBoundsException, which aborted e4's restore of a zoomed part stack at startup.
+				SwingUtilities.invokeLater(new Runnable() {
+					public void run() {
+						reattach();
 					}
-				}
-				if(isRevalidationNeeded) {
-					if(parent instanceof JComponent) {
-						((JComponent)parent).revalidate();
-					} else {
-						parent.invalidate();
-						parent.validate();
-						parent.repaint();
-					}
-				}
+				});
 			}
 		}
 	};
+
+	/**
+	 * Keeps this overlay directly above the control after the control moved: in the control's current parent,
+	 * one step above it in the z-order, or removed when the control has no parent any more.
+	 * <p>
+	 * This used to re-add the control itself instead of the overlay, which sent the control to the bottom of
+	 * its parent's z-order and undid any moveAbove that had just put it on top.
+	 * </p>
+	 */
+	protected void reattach() {
+		if(isReleased || control.isDisposed()) {
+			return;
+		}
+		Component component = control.handle;
+		Container newParent = component.getParent();
+		Container oldParent = getParent();
+		if(newParent == null) {
+			if(oldParent != null) {
+				oldParent.remove(this);
+				refresh(oldParent);
+			}
+			return;
+		}
+		boolean isRootPane = newParent instanceof RootPaneContainer;
+		Container target = isRootPane ? ((RootPaneContainer)newParent).getContentPane() : newParent;
+		if(target == oldParent) {
+			int expectedIndex = isRootPane ? 0 : target.getComponentZOrder(component) - 1;
+			if(target.getComponentZOrder(this) == expectedIndex) {
+				return;
+			}
+		}
+		if(oldParent != null) {
+			oldParent.remove(this);
+			if(oldParent != target) {
+				refresh(oldParent);
+			}
+		}
+		// Lower index means further on top, so inserting at the control's index puts the overlay right above it.
+		target.add(this, isRootPane ? 0 : target.getComponentZOrder(component));
+		adjustBounds();
+		checkFocus();
+		refresh(target);
+	}
+
+	private static void refresh(Container container) {
+		if(container instanceof JComponent) {
+			((JComponent)container).revalidate();
+			container.repaint();
+		} else {
+			container.invalidate();
+			container.validate();
+			container.repaint();
+		}
+	}
 
 	protected ComponentListener componentListener = new ComponentAdapter() {
 		public void componentResized(ComponentEvent e) {
@@ -137,6 +180,7 @@ public class DisabledStatePanel extends JPanel {
 	}
 
 	public void release() {
+		isReleased = true;
 		Component component = control.handle;
 		Container parent = component.getParent();
 		if(parent != null) {

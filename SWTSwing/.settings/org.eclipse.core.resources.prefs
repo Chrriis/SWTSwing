@@ -1,2 +1,16 @@
 eclipse.preferences.version=1
+encoding//Eclipse\ SWT\ AWT/swing=UTF-8
+encoding//Eclipse\ SWT\ Accessibility/swing=UTF-8
+encoding//Eclipse\ SWT\ Browser/common=UTF-8
+encoding//Eclipse\ SWT\ Browser/swing=UTF-8
+encoding//Eclipse\ SWT\ Drag\ and\ Drop/swing=UTF-8
+encoding//Eclipse\ SWT\ PI/swing=UTF-8
+encoding//Eclipse\ SWT\ Printing/swing=UTF-8
+encoding//Eclipse\ SWT\ Program/swing=UTF-8
+encoding//Eclipse\ SWT\ Swing/swing=UTF-8
+encoding//Eclipse\ SWT/common=UTF-8
+encoding//Eclipse\ SWT/swing=UTF-8
+encoding//src/main/java=UTF-8
+encoding//src/test/java=UTF-8
+encoding//src/test/resources=UTF-8
 encoding/<project>=UTF-8

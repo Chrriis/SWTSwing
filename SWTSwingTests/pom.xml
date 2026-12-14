@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.eclipse.platform</groupId>
+    <artifactId>org.eclipse.swt.swing.parent</artifactId>
+    <version>3.133.0-SNAPSHOT</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>org.eclipse.swt.swing.tests</artifactId>
+  <packaging>jar</packaging>
+
+  <name>SWTSwing Tests</name>
+  <description>SWTSwing SWT snippet launcher and compatibility tests</description>
+
+  <properties>
+    <swt.snippets.directory>
+      ${project.basedir}/../../eclipse.platform.swt/examples/org.eclipse.swt.snippets
+    </swt.snippets.directory>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.eclipse.platform</groupId>
+      <artifactId>org.eclipse.swt.swing</artifactId>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>SWTSwingSnippetLauncher</finalName>
+
+    <!-- The original project uses src directly instead of Maven's
+         src/main/java layout. -->
+    <sourceDirectory>src</sourceDirectory>
+
+    <resources>
+      <!-- Keep the launcher images in their package-relative locations. -->
+      <resource>
+        <directory>src</directory>
+        <includes>
+          <include>**/*.gif</include>
+          <include>**/*.png</include>
+          <include>org/eclipse/swt/snippets/*.java</include>
+        </includes>
+      </resource>
+    </resources>
+
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <release>${maven.compiler.release}</release>
+        </configuration>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.8.1</version>
+        <executions>
+          <execution>
+            <id>fetch-snippet-compile-api</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.eclipse.platform</groupId>
+              <artifactId>org.eclipse.swt.win32.win32.x86_64</artifactId>
+                  <version>${swt.version}</version>
+                  <outputDirectory>${project.build.directory}/snippet-compile</outputDirectory>
+                  <destFileName>swt.jar</destFileName>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+          <execution>
+            <id>copy-launcher-runtime</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.eclipse.platform</groupId>
+              <artifactId>org.eclipse.swt.swing</artifactId>
+                  <version>${swtswing.bundle.version}</version>
+                  <outputDirectory>${project.build.directory}</outputDirectory>
+                  <destFileName>SWTSwing.jar</destFileName>
+                  <overWrite>true</overWrite>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.1.0</version>
+        <executions>
+          <execution>
+            <id>compile-swt-snippets</id>
+            <phase>process-classes</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target>
+                <available file="${swt.snippets.directory}/src/org/eclipse/swt/snippets/Snippet2.java"
+                           property="swt.snippets.available"/>
+                <fail unless="swt.snippets.available"
+                      message="SWT snippet sources are missing at ${swt.snippets.directory}. See README.md or set -Dswt.snippets.directory."/>
+                <!-- Use the upstream Win32 API for compilation only. It also exposes the OLE APIs.
+                     Match SWT's .classpath_win32 exclusions for the four external OpenGL examples. -->
+                <javac srcdir="${swt.snippets.directory}/src"
+                       destdir="${project.build.outputDirectory}"
+                       classpath="${project.build.directory}/snippet-compile/swt.jar"
+                       release="${maven.compiler.release}" encoding="UTF-8" includeantruntime="false">
+                  <exclude name="**/Snippet1.java"/>
+                  <exclude name="**/Snippet174.java"/>
+                  <exclude name="**/Snippet195.java"/>
+                  <exclude name="**/Snippet209.java"/>
+                  <exclude name="**/Snippet341.java"/>
+                </javac>
+                <copy todir="${project.build.outputDirectory}">
+                  <fileset dir="${swt.snippets.directory}/src" excludes="**/Snippet1.java"/>
+                </copy>
+                <copy todir="${project.build.outputDirectory}/resources">
+                  <fileset dir="${swt.snippets.directory}/resources" erroronmissingdir="false"/>
+                </copy>
+                <copy file="${swt.snippets.directory}/about.html"
+                      tofile="${project.build.outputDirectory}/META-INF/swt-snippets-about.html"
+                      failonerror="false"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.2</version>
+        <configuration>
+          <archive>
+            <manifest>
+              <mainClass>chrriis.swtswing.SnippetLauncherUI</mainClass>
+            </manifest>
+            <manifestEntries>
+              <!-- Keep compatibility with the legacy Ant launcher layout. -->
+              <Class-Path>SWTSwing.jar</Class-Path>
+            </manifestEntries>
+            <addMavenDescriptor>false</addMavenDescriptor>
+          </archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

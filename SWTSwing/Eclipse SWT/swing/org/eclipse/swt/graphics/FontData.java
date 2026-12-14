@@ -61,8 +61,10 @@ public final class FontData {
 	/**
 	 * The height of the font data in points
 	 * (Warning: This field is platform dependent)
+	 * <p>Public float like in native SWT: shared SWT classes such as
+	 * CTabFolderRenderer access this field directly.</p>
 	 */
-	int height;
+	public float height;
 	
 	/**
 	 * The style of the font data
@@ -216,7 +218,7 @@ public boolean equals (Object object) {
  * @see #setHeight
  */
 public int getHeight() {
-	return height;
+	return (int)(0.5f + height);
 }
 
 /**
@@ -298,7 +300,7 @@ public int getStyle() {
  * @see #equals
  */
 public int hashCode () {
-	return height ^ style ^ (locale == null? 0: locale.hashCode()) ^ getName().hashCode();
+	return Float.floatToIntBits(height) ^ style ^ (locale == null? 0: locale.hashCode()) ^ getName().hashCode();
 }
 
 /**

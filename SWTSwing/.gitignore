@@ -1,4 +1,7 @@
 /.metadata/
 /bin/
+/target/
 /SWTSwing.jar
 /SWTSwingSnippetLauncher.jar
+/flatlaf.jar
+/flatlaf-intellij-themes.jar

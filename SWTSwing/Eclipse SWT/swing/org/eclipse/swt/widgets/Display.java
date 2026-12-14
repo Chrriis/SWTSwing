@@ -42,7 +42,10 @@ import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.Vector;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.Icon;
 import javax.swing.JComponent;
@@ -53,6 +56,7 @@ import javax.swing.ToolTipManager;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTError;
 import org.eclipse.swt.SWTException;
+import org.eclipse.swt.SwtCallable;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Cursor;
 import org.eclipse.swt.graphics.Device;
@@ -147,7 +151,7 @@ import org.eclipse.swt.internal.swing.Utils;
  * @see Device#dispose
  */
 
-public class Display extends Device {
+public class Display extends Device implements Executor {
 
 	Event [] eventQueue;
 	EventTable eventTable, filterTable;
@@ -578,6 +582,27 @@ void addPopup (Menu menu) {
 public void asyncExec (Runnable runnable) {
 	if (isDisposed ()) error (SWT.ERROR_DEVICE_DISPOSED);
 	synchronizer.asyncExec (runnable);
+}
+
+/**
+ * Executes the runnable on the user-interface thread. If this method is
+ * called from the user-interface thread, the runnable is executed immediately;
+ * otherwise it is queued like {@link #asyncExec(Runnable)}.
+ *
+ * @param runnable code to run on the user-interface thread
+ * @exception NullPointerException if the runnable is null
+ * @exception RejectedExecutionException if the display has been disposed
+ * @since 3.121
+ */
+@Override
+public void execute (Runnable runnable) {
+	Objects.requireNonNull (runnable);
+	if (isDisposed ()) throw new RejectedExecutionException ("Display is disposed");
+	if (Thread.currentThread () == thread || SwingUtilities.isEventDispatchThread ()) {
+		runnable.run ();
+	} else {
+		asyncExec (runnable);
+	}
 }
 
 /**
@@ -1172,6 +1197,24 @@ public static boolean isSystemDarkTheme () {
 	return Utils.isDarkTheme();
 }
 
+/**
+ * Informs the underlying platform that the application prefers a dark
+ * theme for native components such as title bars, scrollbars, and
+ * native dialogs.
+ * <p>
+ * SWTSwing does not expose a separate native SWT theme backend. The
+ * Eclipse CSS theme engine remains responsible for styling SWT widgets,
+ * so this method intentionally has no native side effect.
+ * </p>
+ *
+ * @param preferred true if the dark theme is preferred, false otherwise
+ *
+ * @since 3.134
+ */
+public void setDarkThemePreferred (boolean preferred) {
+	checkDevice ();
+}
+
 MenuItem getMenuItem (JComponent component) {
 	for(int i=0; i<menuItemsList.size(); i++) {
 		MenuItem menuItem = menuItemsList.get(i);
@@ -1541,7 +1584,9 @@ public Tray getSystemTray () {
  */
 public Thread getThread () {
 	if (isDisposed ()) error (SWT.ERROR_DEVICE_DISPOSED);
-	return thread;
+	// Eclipse must be able to hand off workspace locks to the thread dispatching SWT callbacks.
+	Thread dispatchThread = UIThreadUtils.getExclusiveDispatchThread();
+	return dispatchThread != null ? dispatchThread : thread;
 }
 
 /**	 
@@ -2044,19 +2089,27 @@ public boolean readAndDispatch () {
 			UIThreadUtils.storeException(t);
 		}
 		UIThreadUtils.throwStoredException();
+		// Events posted while dispatching (e.g. SWT.Modify) must be delivered in nested EDT loops too.
+		runDeferredEvents ();
 		return true;
 	}
 	if(SwingUtilities.isEventDispatchThread()) {
+		runDeferredEvents ();
 		return isDisposed();
 	}
 	synchronized(UIThreadUtils.UI_LOCK) {
 		if(UIThreadUtils.exclusiveSectionCount == 0) {
 			return isDisposed();
 		}
-		try {
+		// Another wakeup can arrive while the EDT is still processing the SWT event.
+		// Returning early lets the main thread tear down widgets still in use by that event.
+		while (UIThreadUtils.exclusiveSectionCount > 0) {
 			UIThreadUtils.UI_LOCK.notify();
-			UIThreadUtils.UI_LOCK.wait();
-		} catch(Exception e) {
+			try {
+				UIThreadUtils.UI_LOCK.wait();
+			} catch (InterruptedException e) {
+				// Wait for the EDT to finish before resuming the SWT event loop.
+			}
 		}
 		UIThreadUtils.throwStoredException();
 	}
@@ -2653,6 +2706,37 @@ public void syncExec (Runnable runnable) {
 }
 
 /**
+ * Calls the callable on the user-interface thread and returns its result.
+ * Exceptions raised by the callable are rethrown on the calling thread.
+ *
+ * @param callable code to run on the user-interface thread
+ * @param <T> the result type
+ * @param <E> the checked exception type
+ * @return the callable result
+ * @throws E if the callable raises an exception
+ * @since 3.118
+ */
+public <T, E extends Exception> T syncCall (SwtCallable<T, E> callable) throws E {
+	Objects.requireNonNull (callable);
+	AtomicReference<T> result = new AtomicReference<> ();
+	AtomicReference<Exception> exception = new AtomicReference<> ();
+	syncExec (() -> {
+		try {
+			result.set (callable.call ());
+		} catch (Exception e) {
+			exception.set (e);
+		}
+	});
+	Exception failure = exception.getPlain ();
+	if (failure != null) {
+		@SuppressWarnings ("unchecked")
+		E typedFailure = (E) failure;
+		throw typedFailure;
+	}
+	return result.getPlain ();
+}
+
+/**
  * Causes the <code>run()</code> method of the runnable to
  * be invoked by the user-interface thread after the specified
  * number of milliseconds have elapsed. If milliseconds is less
@@ -2691,7 +2775,12 @@ public void timerExec (final int milliseconds, final Runnable runnable) {
 				sleep(milliseconds);
 				boolean isRemoved = timerList.remove(runnable);
 				if(isRemoved) {
-					SwingUtilities.invokeLater(runnable);
+					// Like native SWT, timers do not fire once the display is disposed.
+					SwingUtilities.invokeLater(() -> {
+						if(!isDisposed()) {
+							runnable.run();
+						}
+					});
 				}
 			} catch(Exception e) {}
 		}

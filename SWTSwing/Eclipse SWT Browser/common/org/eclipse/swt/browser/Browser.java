@@ -14,6 +14,7 @@
 package org.eclipse.swt.browser;
 
 import java.awt.Container;
+import java.util.EventObject;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTError;
@@ -204,7 +205,7 @@ static int checkStyle(int style) {
 		}
 	}
 	/* If particular backend isn't specified, use the value from the system property. */
-	if ((style & (SWT.WEBKIT | SWT.CHROMIUM | SWT.EDGE)) == 0) {
+	if ((style & (SWT.WEBKIT | SWT.EDGE)) == 0) {
 		style |= DefaultType;
 	}
 	if ("win32".equals (platform) && (style & SWT.EDGE) != 0) { //$NON-NLS-1$
@@ -230,6 +231,16 @@ public static void clearSessions () {
 
 protected Container createHandle () {
 	return (Container)CBrowser.Factory.newInstance(this, getStyle());
+}
+
+@Override
+public void processEvent (EventObject e) {
+	// Location events from CBrowser must reach the WebBrowser, which notifies the listeners.
+	if (webBrowser instanceof SwingBrowser) {
+		((SwingBrowser)webBrowser).processEvent (e);
+		return;
+	}
+	super.processEvent (e);
 }
 
 /**

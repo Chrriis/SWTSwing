@@ -843,7 +843,10 @@ class CTableImplementation extends JScrollPane implements CTable {
 			return;
 		}
 		Rectangle bounds = getCellRect(index, 0, true);
-		bounds.width = table.getWidth();
+		// Scroll vertically only, like native SWT.
+		Rectangle visibleRect = table.getVisibleRect();
+		bounds.x = visibleRect.x;
+		bounds.width = visibleRect.width;
 		bounds.height = table.getRowHeight(index);
 		table.scrollRectToVisible(bounds);
 	}

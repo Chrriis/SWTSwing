@@ -1,0 +1,15 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: SWTSwing Preferences
+Bundle-SymbolicName: org.eclipse.swt.swing.preferences;singleton:=true
+Bundle-Version: 1.0.0.qualifier
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Automatic-Module-Name: org.eclipse.swt.swing.preferences
+Bundle-ActivationPolicy: lazy
+Require-Bundle: org.eclipse.swt;bundle-version="3.128.0",
+ org.eclipse.ui,
+ org.eclipse.core.runtime,
+ org.eclipse.equinox.preferences,
+ org.eclipse.ui.editors;resolution:=optional,
+ org.eclipse.jdt.ui;resolution:=optional
+Import-Package: javax.swing

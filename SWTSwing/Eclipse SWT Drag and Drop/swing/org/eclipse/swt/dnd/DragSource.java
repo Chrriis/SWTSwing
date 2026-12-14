@@ -345,9 +345,9 @@ private void onDispose() {
  */
 public void removeDragListener(DragSourceListener listener) {
 	if (listener == null) DND.error(SWT.ERROR_NULL_ARGUMENT);
-	removeListener(DND.DragStart, listener);
-	removeListener(DND.DragSetData, listener);
-	removeListener(DND.DragEnd, listener);
+	removeTypedListener(DND.DragStart, listener);
+	removeTypedListener(DND.DragSetData, listener);
+	removeTypedListener(DND.DragEnd, listener);
 }
 
 /**
@@ -468,24 +468,34 @@ class SWTDragGestureListener implements DragGestureListener {
 		event.doit = true;
 		notifyListeners(DND.DragStart,event);
 		if (!event.doit || transferAgents == null || transferAgents.length == 0 ) return;
-		TransferData transferData = new TransferData();
-		event = new DNDEvent();
-		event.widget = DragSource.this;
-		event.time = Utils.getCurrentTime();
-		event.dataType = transferData;
-		notifyListeners(DND.DragSetData,event);
 		// START - copy from clipboard
 		// TODO: refactor to share code?
 		ArrayList<Transferable> transferableList = new ArrayList<>();
 		ArrayList<DataFlavor> flavorList = new ArrayList<>();
+		// Like native SWT, request the data once per transfer type: listeners check event.dataType
+		// and provide data in the format of that transfer (e.g. String[] for FileTransfer).
 		for(int i=0; i<transferAgents.length; i++) {
-			transferData = new TransferData();
 			Transfer transfer = transferAgents[i];
+			TransferData transferData = new TransferData();
 			transferData.dataFlavor = transfer.getDataFlavor();
-			transfer.javaToNative(event.data, transferData);
+			event = new DNDEvent();
+			event.widget = DragSource.this;
+			event.time = Utils.getCurrentTime();
+			event.dataType = transferData;
+			event.doit = true;
+			notifyListeners(DND.DragSetData,event);
+			if (!event.doit || event.data == null) continue;
+			try {
+				transfer.javaToNative(event.data, transferData);
+			} catch (SWTException ex) {
+				// The listener did not provide data for this transfer type.
+				continue;
+			}
+			if (transferData.transferable == null) continue;
 			flavorList.add(transferData.dataFlavor);
 			transferableList.add(transferData.transferable);
 		}
+		if (flavorList.isEmpty()) return;
 		final Transferable[] transferables = transferableList.toArray(new Transferable[0]);
 		final DataFlavor[] flavors = flavorList.toArray(new DataFlavor[0]);
 		Transferable transferable = new Transferable() {

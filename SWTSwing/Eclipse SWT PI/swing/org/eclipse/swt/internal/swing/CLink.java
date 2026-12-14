@@ -90,7 +90,7 @@ class CLinkImplementation extends JEditorPane implements CLink {
 	}
 	
 	protected void adjustStyles() {
-		updateUI();
+		// Reinstalling the Swing UI here can invalidate fonts in the live HTML view.
 		LookAndFeelUtils.applyLabelStyle(this);
 		setMargin(new Insets(0, 0, 0, 0));
 		if((handle.getStyle() & SWT.BORDER) != 0) {

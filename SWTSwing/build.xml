@@ -1,17 +1,40 @@
-<?xml version="1.0"?>
-<project name="SWTSwing Build Script" default="createJar">
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="SWTSwing Build Script" default="createJar" basedir=".">
 
-  <target name="createJar" description="Create the Jar files">
-    <delete file="SWTSwing.jar"/>
-    <jar duplicate="preserve" destfile="SWTSwing.jar">
-      <fileset dir="bin"/>
-      <fileset dir="../../eclipse.platform.swt/bundles/org.eclipse.swt/bin">
-        <exclude name="library/**"/>
-        <exclude name="org/eclipse/swt/ole/**"/>
-        <exclude name="org/eclipse/swt/internal/ole/**"/>
+  <property name="swt.platform.bin"
+            location="../../eclipse.platform.swt/binaries/org.eclipse.swt.win32.win32.x86_64/bin"/>
+
+  <target name="createCompatJar" description="Create the non-native SWT compatibility classes">
+    <mkdir dir="lib"/>
+    <delete file="lib/swt-compat.jar"/>
+    <jar destfile="lib/swt-compat.jar" duplicate="preserve">
+      <fileset dir="${swt.platform.bin}">
         <exclude name="org/eclipse/swt/internal/win32/**"/>
-	  </fileset>
-	</jar>
+        <exclude name="org/eclipse/swt/internal/gtk/**"/>
+        <exclude name="org/eclipse/swt/internal/cocoa/**"/>
+        <exclude name="org/eclipse/swt/internal/carbon/**"/>
+        <exclude name="org/eclipse/swt/internal/motif/**"/>
+        <exclude name="org/eclipse/swt/internal/ole/**"/>
+        <exclude name="org/eclipse/swt/ole/**"/>
+        <exclude name="library/**"/>
+        <exclude name="**/*.dll"/>
+        <exclude name="**/*.so"/>
+        <exclude name="**/*.dylib"/>
+        <exclude name="**/*.jnilib"/>
+        <exclude name="org/eclipse/swt/internal/C.class"/>
+        <exclude name="org/eclipse/swt/internal/Library.class"/>
+        <exclude name="org/eclipse/swt/internal/OS.class"/>
+      </fileset>
+    </jar>
+  </target>
+
+  <target name="createJar" depends="createCompatJar" description="Create the standalone SWTSwing jar">
+    <delete file="SWTSwing.jar"/>
+    <jar destfile="SWTSwing.jar" duplicate="preserve">
+      <fileset dir="bin"/>
+      <zipfileset src="lib/swt-compat.jar"/>
+      <zipfileset dir="META-INF" prefix="META-INF"/>
+    </jar>
   </target>
 
 </project>

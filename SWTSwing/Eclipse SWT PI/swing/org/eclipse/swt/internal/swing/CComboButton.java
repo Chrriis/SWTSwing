@@ -21,7 +21,9 @@ import javax.swing.JButton;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
+import javax.swing.border.CompoundBorder;
 import javax.swing.event.MouseInputAdapter;
+import javax.swing.plaf.UIResource;
 
 public class CComboButton extends JButton implements SwingConstants {
 
@@ -46,7 +48,7 @@ public class CComboButton extends JButton implements SwingConstants {
 			processMouseEvent(e);
 		}
 		protected void processMouseEvent(MouseEvent e) {
-			int right = originalBorder.getBorderInsets(e.getComponent()).right + ARROW_SPACE_WIDTH;
+			int right = originalBorderInsets().right + ARROW_SPACE_WIDTH;
 			isArrowMouseOver = e.getX() > getWidth() - right;
 			if(isArrowMouseOver) {
 				setActionCommand("Arrow");
@@ -56,13 +58,17 @@ public class CComboButton extends JButton implements SwingConstants {
 		}
 	};
 
-	protected Border originalBorder = getBorder();
+	/**
+	 * The border without the arrow space. Deliberately without an initializer: the look and feel sets the
+	 * border from within the JButton constructor, through {@link #setBorder}, before field initializers run,
+	 * and an initializer would overwrite what that call recorded.
+	 */
+	protected Border originalBorder;
 	protected boolean isMouseOver;
 	protected boolean isArrowMouseOver;
 
 	public CComboButton() {
 		setMargin(new Insets(0, 1, 0, 1));
-		setBorder(BorderFactory.createCompoundBorder(originalBorder, BorderFactory.createEmptyBorder(0, 0, 0, ARROW_SPACE_WIDTH + 1)));
 		setModel(new DefaultButtonModel() {
 			public boolean isPressed() {
 				return super.isPressed() && !isArrowMouseOver;
@@ -80,6 +86,47 @@ public class CComboButton extends JButton implements SwingConstants {
 		});
 	}
 	
+	/**
+	 * Keeps the space for the arrow around whatever border gets set, instead of fixing it once in the
+	 * constructor.
+	 * <p>
+	 * A toolbar only swaps in its slim rollover border when the current border is a UIResource. The compound
+	 * border used to be built once with BorderFactory, which is not one, so drop-down items kept the full
+	 * push-button border and made their toolbar - and with it a view's tab row - taller than toolbars without
+	 * drop-downs. Wrapping a UIResource border in a UIResource keeps it replaceable by the toolbar and by look
+	 * and feel changes, and every replacement comes back through here to get the arrow space again.
+	 * </p>
+	 */
+	@Override
+	public void setBorder(Border border) {
+		if(border == null || border instanceof ArrowSpaceBorder) {
+			if(border == null) {
+				originalBorder = null;
+			}
+			super.setBorder(border);
+			return;
+		}
+		originalBorder = border;
+		Border arrowSpace = BorderFactory.createEmptyBorder(0, 0, 0, ARROW_SPACE_WIDTH + 1);
+		super.setBorder(border instanceof UIResource ? new ArrowSpaceUIResourceBorder(border, arrowSpace) : new ArrowSpaceBorder(border, arrowSpace));
+	}
+
+	private Insets originalBorderInsets() {
+		return originalBorder == null ? new Insets(0, 0, 0, 0) : originalBorder.getBorderInsets(this);
+	}
+
+	private static class ArrowSpaceBorder extends CompoundBorder {
+		ArrowSpaceBorder(Border outside, Border inside) {
+			super(outside, inside);
+		}
+	}
+
+	private static class ArrowSpaceUIResourceBorder extends ArrowSpaceBorder implements UIResource {
+		ArrowSpaceUIResourceBorder(Border outside, Border inside) {
+			super(outside, inside);
+		}
+	}
+
 	public static boolean isArrowEvent(ActionEvent e) {
 		return "Arrow".equals(e.getActionCommand());
 	}
@@ -98,7 +145,7 @@ public class CComboButton extends JButton implements SwingConstants {
 		super.paintComponent(g);
 		int w = getWidth();
 		int h = getHeight();
-		Insets borderInsets = originalBorder.getBorderInsets(this);
+		Insets borderInsets = originalBorderInsets();
 		int x = w - ARROW_SPACE_WIDTH - borderInsets.right + 1;
 		boolean isEnabled = isEnabled();
 		if(isMouseOver && isEnabled) {

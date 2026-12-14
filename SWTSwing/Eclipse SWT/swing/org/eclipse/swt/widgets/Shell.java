@@ -23,13 +23,19 @@ import java.awt.event.WindowEvent;
 import java.awt.im.InputContext;
 import java.awt.im.InputSubset;
 import java.lang.Character.UnicodeBlock;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 import javax.swing.SwingUtilities;
 
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTException;
 import org.eclipse.swt.events.ShellListener;
+import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.graphics.Region;
 import org.eclipse.swt.internal.swing.CShell;
 import org.eclipse.swt.internal.swing.UIThreadUtils;
@@ -381,6 +387,41 @@ public Shell (Shell parent, int style) {
  */
 public static Shell swing_new (Display display, Container handle) {
 	return new Shell (display, null, SWT.NO_TRIM, handle);
+}
+
+/**
+ * Compatibility entry point used by the Eclipse workbench for native
+ * splash-screen handles. SWTSwing does not expose native window handles,
+ * so the native handle is ignored and a regular Swing shell is created.
+ *
+ * @param display the display for the shell
+ * @param handle the native shell handle, ignored by the Swing backend
+ * @return a new Swing shell
+ */
+public static Shell internal_new (Display display, long handle) {
+	Shell shell = new Shell (display, null, SWT.NO_TRIM, null);
+	shell.sizeToBackgroundImage = true;
+	return shell;
+}
+
+/** Set for the splash shell, whose native counterpart already has the size and position of the splash image. */
+boolean sizeToBackgroundImage;
+
+/**
+ * The workbench sets the splash image as background of the splash shell and relies on the
+ * native splash window's bounds. Without a native window, size the shell to the image and
+ * center it on the primary monitor like the launcher does; otherwise the image would be tiled.
+ */
+@Override
+public void setBackgroundImage (Image image) {
+	super.setBackgroundImage (image);
+	if (!sizeToBackgroundImage || image == null || image.isDisposed ()) return;
+	sizeToBackgroundImage = false;
+	Rectangle imageBounds = image.getBounds ();
+	Rectangle monitorBounds = display.getPrimaryMonitor ().getBounds ();
+	setBounds (monitorBounds.x + (monitorBounds.width - imageBounds.width) / 2,
+		monitorBounds.y + (monitorBounds.height - imageBounds.height) / 2,
+		imageBounds.width, imageBounds.height);
 }
 
 static int checkStyle (int style) {
@@ -2096,6 +2137,54 @@ public void processEvent(AWTEvent e) {
 		UIThreadUtils.storeException(t);
 	} finally {
 		UIThreadUtils.stopExclusiveSection();
+	}
+}
+
+/**
+ * Controls that asked for a layout through {@link Control#requestLayout()}, laid out together on the next
+ * pass of the event loop.
+ */
+Set<Control> deferredLayoutRequests;
+
+/**
+ * Records a {@link Control#requestLayout()} and schedules one layout for all requests collected until then,
+ * which is what SWT's <code>layout(Control[], SWT.DEFER)</code> does on the native platforms. Deferring
+ * matters because controls request layouts from inside running layouts, where laying out synchronously
+ * would re-enter the layout code.
+ */
+void requestDeferredLayout (Control control) {
+	if (deferredLayoutRequests == null) {
+		deferredLayoutRequests = new LinkedHashSet<Control> ();
+		display.asyncExec (new Runnable () {
+			public void run () {
+				runDeferredLayouts ();
+			}
+		});
+	}
+	deferredLayoutRequests.add (control);
+}
+
+void runDeferredLayouts () {
+	Set<Control> requests = deferredLayoutRequests;
+	deferredLayoutRequests = null;
+	if (requests == null || isDisposed ()) return;
+	List<Control> changed = new ArrayList<Control> ();
+	boolean isShellRequested = false;
+	for (Control control : requests) {
+		// A control may have been disposed or moved to another shell since it asked.
+		if (control.isDisposed () || control.getShell () != this) continue;
+		if (control == this) {
+			isShellRequested = true;
+		} else {
+			// layout(Control[]) updates ancestors only. Mark the requesting control's layout too.
+			control.markLayout (true, false);
+			changed.add (control);
+		}
+	}
+	if (!changed.isEmpty ()) layout (changed.toArray (new Control [changed.size ()]));
+	if (isShellRequested) layout (true);
+	for (Control control : changed) {
+		if (!control.isDisposed () && control.getShell () == this) control.updateLayout (true, false);
 	}
 }
 

@@ -147,6 +147,24 @@ public Tree (Composite parent, int style) {
 	super (parent, checkStyle (style));
 }
 
+/**
+ * Like native SWT, the preferred size of a tree comes from its items and
+ * columns, not from its layout. JFace's markers view assigns a
+ * {@code TableLayout} to a {@code Tree}; its {@code layout} sets the initial
+ * column widths, but its {@code computeSize} casts the composite to
+ * {@code Table} and would fail with a {@code ClassCastException}.
+ */
+@Override
+public Point computeSize (int wHint, int hHint, boolean changed) {
+	Layout oldLayout = layout;
+	layout = null;
+	try {
+		return super.computeSize (wHint, hHint, changed);
+	} finally {
+		layout = oldLayout;
+	}
+}
+
 static int checkStyle (int style) {
 //	/*
 //	* Feature in Windows.  It is not possible to create
@@ -412,6 +430,25 @@ void createItem (TreeItem item, int index) {
 	((CTree)handle).getRoot().insert((MutableTreeNode)item.handle, index);
 	// TODO: check how to notify addition and if it is needed, because this line causes snippet8 not to work
 //	((CTree)handle).getModel().nodesWereInserted(((CTree)handle).getRoot(), new int[] {index});
+	updateEmptiness ();
+}
+
+boolean itemsEmpty = true;
+
+/* Sends SWT.EmptinessChanged when the root item list becomes empty or non-empty (detail 1 = empty). */
+void updateEmptiness () {
+	if (isDisposed ()) return;
+	boolean empty = itemList == null || itemList.isEmpty ();
+	if (empty == itemsEmpty) return;
+	itemsEmpty = empty;
+	Event event = new Event ();
+	event.detail = empty ? 1 : 0;
+	sendEvent (SWT.EmptinessChanged, event);
+}
+
+@Override
+public Rectangle getClientArea () {
+	return adjustToViewportWidth (super.getClientArea ());
 }
 
 void createItem (TreeItem item, TreeItem parentItem, int index) {
@@ -1284,6 +1321,7 @@ void releaseItem (TreeItem treeItem, boolean release) {
 		int index = itemList.indexOf(treeItem);
 		itemList.remove(index);
 		((CTree)handle).getModel().nodesWereRemoved(((CTree)handle).getRoot(), new int[] {index}, new Object[] {treeItem.handle});
+		updateEmptiness ();
 	} else {
 		((DefaultMutableTreeTableNode)parentItem.handle).remove((MutableTreeNode)treeItem.handle);
 		int index = parentItem.itemList.indexOf(treeItem);

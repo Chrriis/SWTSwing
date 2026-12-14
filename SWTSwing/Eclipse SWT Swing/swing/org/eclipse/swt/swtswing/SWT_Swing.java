@@ -11,6 +11,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Image;
+import java.awt.Window;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -23,6 +24,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.internal.swing.CControl;
 import org.eclipse.swt.internal.swing.CShell;
 import org.eclipse.swt.internal.swing.UIThreadUtils;
+import org.eclipse.swt.internal.swing.Utils;
 import org.eclipse.swt.internal.swing.LookAndFeelUtils;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -30,6 +32,32 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
 public class SWT_Swing {
+
+	/**
+	 * Applies the selected look and feel to all currently displayable Swing windows.
+	 * The update is performed on the SWT display thread.
+	 *
+	 * @param lookAndFeelClassName the look and feel class, or {@code null} for the platform default
+	 * @throws Exception if the look and feel cannot be installed
+	 */
+	public static void applyLookAndFeel(String lookAndFeelClassName) throws Exception {
+		Display display = Display.getDefault();
+		display.syncCall(() -> {
+			Utils.applyLookAndFeel(lookAndFeelClassName);
+			for (Window window : Window.getWindows()) {
+				if (!window.isDisplayable()) {
+					continue;
+				}
+				SwingUtilities.updateComponentTreeUI(window);
+				if (window.isDisplayable()) {
+					window.invalidate();
+					window.validate();
+					window.repaint();
+				}
+			}
+			return null;
+		});
+	}
 
 	public static class EmbeddedShell extends Shell implements CShell.CEmbeddedShell {
 		

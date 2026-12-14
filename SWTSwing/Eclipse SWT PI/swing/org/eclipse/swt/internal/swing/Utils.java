@@ -15,6 +15,7 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Font;
 import java.awt.Image;
 import java.awt.KeyboardFocusManager;
 import java.awt.Toolkit;
@@ -30,8 +31,17 @@ import java.awt.event.MouseListener;
 import java.awt.event.MouseMotionListener;
 import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
+import java.util.concurrent.TimeUnit;
 
 import javax.swing.ImageIcon;
 import javax.swing.JDialog;
@@ -66,6 +76,18 @@ public class Utils {
 	protected static final String DEFAULT_ARROW_BUTTONS_PROPERTY = "swt.swing.defaultarrowbuttons";
 	protected static final String APPLEMENUBAR_PROPERTY = "apple.laf.useScreenMenuBar";
 
+	/**
+	 * Preference node and key written by the SWTSwing preferences plug-in into the configuration scope
+	 * (General > Appearance > SWTSwing). The look and feel is installed when the Display is created,
+	 * before any plug-in is started, so the file is read directly. A stored value overrides
+	 * {@value #LOOK_AND_FEEL_PROPERTY}.
+	 */
+	private static final String PREFERENCES_NODE = "org.eclipse.swt.swing.preferences";
+	private static final String LOOK_AND_FEEL_PREFERENCE = "lookAndFeel";
+	private static final String JAVA2D_SCALE_PREFERENCE = "sun.java2d.uiScale";
+	private static final String FLATLAF_SCALE_PREFERENCE = "flatlaf.uiScale";
+	private static boolean systemFontCaptured;
+
 	public static final String SWTSwingGraphics2DClientProperty = "SWTSwingGraphics2DClientProperty";
 
 	public static boolean isLightweightPopups() {
@@ -80,49 +102,247 @@ public class Utils {
 		if(System.getProperty(APPLEMENUBAR_PROPERTY) == null) {
 			System.setProperty(APPLEMENUBAR_PROPERTY, "true");
 		}
+		Properties preferences = readConfigurationPreferences();
+		applyScalePreference(preferences, JAVA2D_SCALE_PREFERENCE);
+		applyScalePreference(preferences, FLATLAF_SCALE_PREFERENCE);
 	}
 
 	protected static String getLookAndFeel() {
-		return System.getProperty(LOOK_AND_FEEL_PROPERTY);
+		String lafName = readLookAndFeelPreference();
+		return lafName != null? lafName: System.getProperty(LOOK_AND_FEEL_PROPERTY);
+	}
+
+	/**
+	 * @return the look and feel stored in the configuration area, or null if none is stored or it cannot be read.
+	 */
+	private static String readLookAndFeelPreference() {
+		String lafName = readConfigurationPreferences().getProperty(LOOK_AND_FEEL_PREFERENCE);
+		return lafName == null || lafName.isBlank()? null: lafName.trim();
+	}
+
+	/**
+	 * Reads the preferences written in the configuration area before the workbench is available.
+	 */
+	private static Properties readConfigurationPreferences() {
+		Properties preferences = new Properties();
+		String configurationArea = System.getProperty("osgi.configuration.area");
+		if(configurationArea == null || !configurationArea.startsWith("file:")) {
+			return preferences;
+		}
+		try {
+			// The area is a file URL whose spaces are usually not encoded.
+			File directory = new File(URI.create(configurationArea.replace(" ", "%20")));
+			File file = new File(directory, ".settings/" + PREFERENCES_NODE + ".prefs");
+			if(file.isFile()) {
+				try(InputStream in = new FileInputStream(file)) {
+					preferences.load(in);
+				}
+			}
+		} catch(IOException | IllegalArgumentException e) {
+			// Ignore unavailable or malformed configuration preferences and use JVM defaults.
+		}
+		return preferences;
+	}
+
+	/**
+	 * Applies a saved scale value before AWT initializes. Auto and invalid values preserve
+	 * any explicit JVM property, while a positive finite number overrides it.
+	 */
+	private static void applyScalePreference(Properties prefs, String key) {
+		String value = prefs.getProperty(key);
+		if(value == null || value.isBlank() || "auto".equalsIgnoreCase(value.trim())) {
+			return;
+		}
+		String scaleValue = value.trim();
+		try {
+			double scale = Double.parseDouble(scaleValue);
+			if(Double.isFinite(scale) && scale > 0) {
+				System.setProperty(key, scaleValue);
+			}
+		} catch(NumberFormatException | SecurityException e) {
+			// Keep the JVM value; invalid preferences must never prevent Eclipse startup.
+		}
+	}
+
+	/**
+	 * Installs the named look and feel, resolving the class through this bundle's own class loader first.
+	 * UIManager.setLookAndFeel(String) goes through the thread's context class loader, which under OSGi
+	 * only finds a look and feel shipped inside the SWT fragment (see Bundle-ClassPath) if this bundle
+	 * happens to be on the call stack. Names this loader cannot see, such as the JDK's platform look and
+	 * feels, still go through the UIManager lookup.
+	 */
+	private static void installLookAndFeel(String lafName) throws Exception {
+		Class<?> lafClass;
+		try {
+			lafClass = Class.forName(lafName, true, Utils.class.getClassLoader());
+		} catch(ClassNotFoundException e) {
+			javax.swing.UIManager.setLookAndFeel(lafName);
+			return;
+		}
+		javax.swing.UIManager.setLookAndFeel((LookAndFeel)lafClass.getDeclaredConstructor().newInstance());
 	}
 
 	public static boolean isDarkTheme() {
 		String darkProperty = System.getProperty(LOOK_AND_FEEL_DARK_THEME_PROPERTY);
 		if(darkProperty != null) {
-			return Boolean.getBoolean(darkProperty);
+			return Boolean.parseBoolean(darkProperty);
 		}
 		return javax.swing.UIManager.getLookAndFeel().getClass().getName().contains("Dark");
 	}
 	
 	public static void installDefaultLookAndFeel() {
-		boolean isLookAndFeelInstalled = false;
-		String lafName = getLookAndFeel();
-		if(lafName != null) {
-			LookAndFeel lookAndFeel = javax.swing.UIManager.getLookAndFeel();
-			if(lookAndFeel != null && lafName.equals(lookAndFeel.getClass().getName())) {
-				isLookAndFeelInstalled = true;
-			} else {
-				try {
-					javax.swing.UIManager.setLookAndFeel(lafName);
-					isLookAndFeelInstalled = true;
-					Boolean isLookAndFeelDecorated = isLookAndFeelDecorated();
-					if(isLookAndFeelDecorated != null) {
-						boolean isLafDecorated = isLookAndFeelDecorated.booleanValue();
-						JFrame.setDefaultLookAndFeelDecorated(isLafDecorated);
-						JDialog.setDefaultLookAndFeelDecorated(isLafDecorated);
-					}
-				} catch(Exception e) {e.printStackTrace();}
-			}
-		}
-		// If no look and feel is specified, install one that looks native.
-		if(!isLookAndFeelInstalled) {
+		try {
+			applyLookAndFeel(getLookAndFeel());
+		} catch(Exception e) {
+			e.printStackTrace();
 			try {
-				javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName());
-			} catch(Exception e) {}
+				applyLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName());
+			} catch(Exception ignored) {}
+		}
+	}
+
+	/** Applies a look and feel by class name. A null name selects the platform default. */
+	public static void applyLookAndFeel(String lafName) throws Exception {
+		capturePlatformSystemFont();
+		String effectiveLafName = lafName == null || lafName.isBlank()
+				? javax.swing.UIManager.getSystemLookAndFeelClassName() : lafName.trim();
+		if(isFlatLaf(effectiveLafName)) {
+			javax.swing.UIManager.put("defaultFont", LookAndFeelUtils.getSystemFont());
+		}
+		LookAndFeel lookAndFeel = javax.swing.UIManager.getLookAndFeel();
+		if(lookAndFeel == null || !effectiveLafName.equals(lookAndFeel.getClass().getName())) {
+			installLookAndFeel(effectiveLafName);
+		}
+		Boolean isLookAndFeelDecorated = isLookAndFeelDecorated();
+		if(isLookAndFeelDecorated != null) {
+			boolean isLafDecorated = isLookAndFeelDecorated.booleanValue();
+			JFrame.setDefaultLookAndFeelDecorated(isLafDecorated);
+			JDialog.setDefaultLookAndFeelDecorated(isLafDecorated);
 		}
 	}
 	
 	
+	private static void capturePlatformSystemFont() {
+		if(systemFontCaptured) {
+			return;
+		}
+		systemFontCaptured = true;
+		Font font = getLinuxDesktopFont();
+		if (font != null) {
+			LookAndFeelUtils.setSystemFont(font);
+			return;
+		}
+		javax.swing.LookAndFeel activeLookAndFeel = javax.swing.UIManager.getLookAndFeel();
+		try {
+			String systemLookAndFeel = javax.swing.UIManager.getSystemLookAndFeelClassName();
+			if(activeLookAndFeel == null || !activeLookAndFeel.getClass().getName().equals(systemLookAndFeel)) {
+				javax.swing.UIManager.setLookAndFeel(systemLookAndFeel);
+			}
+			font = javax.swing.UIManager.getFont("Label.font");
+		} catch(Exception e) {
+			// Use LookAndFeelUtils' logical Dialog fallback when the platform font is unavailable.
+		} finally {
+			if(activeLookAndFeel != null && activeLookAndFeel != javax.swing.UIManager.getLookAndFeel()) {
+				try {
+					javax.swing.UIManager.setLookAndFeel(activeLookAndFeel);
+				} catch(Exception e) {}
+			}
+		}
+		LookAndFeelUtils.setSystemFont(font);
+	}
+
+	static Font getLinuxDesktopFont() {
+		if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("linux")) {
+			return null;
+		}
+		try {
+			Process process = new ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "font-name")
+					.redirectErrorStream(true).start();
+			if (!process.waitFor(500, TimeUnit.MILLISECONDS)) {
+				process.destroyForcibly();
+				return null;
+			}
+			if (process.exitValue() != 0) {
+				return null;
+			}
+			String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+			Font font = null;
+			for (String line : output.split("\\R")) {
+				Font candidate = parseDesktopFontDescription(line);
+				if (candidate != null) {
+					font = candidate;
+				}
+			}
+			return font;
+		} catch(IOException e) {
+			return null;
+		} catch(InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return null;
+		}
+	}
+
+	static Font parseDesktopFontDescription(String description) {
+		if (description == null) {
+			return null;
+		}
+		String value = description.trim();
+		if (value.length() >= 2 && ((value.charAt(0) == '\'' && value.charAt(value.length() - 1) == '\'')
+				|| (value.charAt(0) == '"' && value.charAt(value.length() - 1) == '"'))) {
+			value = value.substring(1, value.length() - 1).trim();
+		} else if (value.startsWith("'") || value.endsWith("'") || value.startsWith("\"") || value.endsWith("\"")) {
+			return null;
+		}
+		int sizeSeparator = value.lastIndexOf(' ');
+		if (sizeSeparator < 1) {
+			return null;
+		}
+		String fontName = value.substring(0, sizeSeparator).trim().replaceAll("\\s+", " ");
+		float size;
+		try {
+			size = Float.parseFloat(value.substring(sizeSeparator + 1).trim());
+		} catch(NumberFormatException e) {
+			return null;
+		}
+		if (fontName.isEmpty() || !Float.isFinite(size) || size <= 0 || size > 512) {
+			return null;
+		}
+		int style = Font.PLAIN;
+		while (true) {
+			int separator = fontName.lastIndexOf(' ');
+			String styleName = (separator < 0 ? fontName : fontName.substring(separator + 1)).toLowerCase(Locale.ROOT);
+			switch (styleName) {
+			case "bold", "semibold", "demibold", "ultrabold", "heavy", "black" -> {
+				style |= Font.BOLD;
+				fontName = separator < 0 ? "" : fontName.substring(0, separator).trim();
+			}
+			case "italic", "oblique" -> {
+				style |= Font.ITALIC;
+				fontName = separator < 0 ? "" : fontName.substring(0, separator).trim();
+			}
+			case "regular", "normal", "medium", "book", "light", "thin" ->
+				fontName = separator < 0 ? "" : fontName.substring(0, separator).trim();
+			default -> {
+				return new Font(fontName, style, Math.max(1, Math.round(size))).deriveFont(size);
+			}
+			}
+			if (fontName.isEmpty()) {
+				return null;
+			}
+		}
+	}
+
+	private static boolean isFlatLaf(String className) {
+		try {
+			ClassLoader loader = Utils.class.getClassLoader();
+			Class<?> flatLaf = Class.forName("com.formdev.flatlaf.FlatLaf", false, loader);
+			Class<?> selectedLookAndFeel = Class.forName(className, false, loader);
+			return flatLaf.isAssignableFrom(selectedLookAndFeel);
+		} catch(ClassNotFoundException | LinkageError e) {
+			return false;
+		}
+	}
+
 	protected static Boolean isLookAndFeelDecorated() {
 		String value = System.getProperty(LOOK_AND_FEEL_DECORATED_PROPERTY);
 		return value == null? null: new Boolean(value);
@@ -375,10 +595,11 @@ public class Utils {
 	}
 
 	public static boolean isFlatLayout(Control control) {
-		if(!(control instanceof Composite)) {
+		// Swing can process a queued repaint after the corresponding SWT widget is disposed.
+		if(!(control instanceof Composite composite) || composite.isDisposed()) {
 			return false;
 		}
-		Layout layout = ((Composite)control).getLayout();
+		Layout layout = composite.getLayout();
 		if(layout == null) {
 			return false;
 		}

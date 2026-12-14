@@ -489,12 +489,12 @@ void onDispose () {
  */
 public void removeDropListener(DropTargetListener listener) {	
 	if (listener == null) DND.error (SWT.ERROR_NULL_ARGUMENT);
-	removeListener (DND.DragEnter, listener);
-	removeListener (DND.DragLeave, listener);
-	removeListener (DND.DragOver, listener);
-	removeListener (DND.DragOperationChanged, listener);
-	removeListener (DND.Drop, listener);
-	removeListener (DND.DropAccept, listener);
+	removeTypedListener (DND.DragEnter, listener);
+	removeTypedListener (DND.DragLeave, listener);
+	removeTypedListener (DND.DragOver, listener);
+	removeTypedListener (DND.DragOperationChanged, listener);
+	removeTypedListener (DND.Drop, listener);
+	removeTypedListener (DND.DropAccept, listener);
 }
 
 /**

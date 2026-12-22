@@ -17,4 +17,65 @@
 
   <name>SWTSwingPreferences</name>
   <description>SWTSwing preferences plug-in</description>
+
+  <properties>
+    <!-- FlatLaf ships in this bundle (Bundle-ClassPath) and is exported to the
+    SWTSwing fragment, which loads the selected look and feel through
+    DynamicImport-Package. Keep the Export-Package versions in
+    META-INF/MANIFEST.MF in step with this version. -->
+    <flatlaf.version>3.8</flatlaf.version>
+    <maven.build.timestamp.format>yyyyMMddHHmm</maven.build.timestamp.format>
+  </properties>
+
+  <build>
+    <!-- p2 only notices a changed dropins folder when a file is added or removed, so
+    the file name contains the version. -->
+    <finalName>${project.artifactId}_1.0.0.${maven.build.timestamp}</finalName>
+    <plugins>
+      <!-- Every build needs a new Bundle-Version. Without this, command line builds
+      get a fixed qualifier (198002010000), and an installation that already knows
+      that version keeps using the cached manifest and plugin.xml. -->
+      <plugin>
+        <groupId>org.eclipse.tycho</groupId>
+        <artifactId>tycho-packaging-plugin</artifactId>
+        <version>${tycho.version}</version>
+        <configuration>
+          <forceContextQualifier>${maven.build.timestamp}</forceContextQualifier>
+        </configuration>
+      </plugin>
+      <!-- PDE and Tycho both resolve Bundle-ClassPath and bin.includes
+      against the project folder, so the jars are copied there. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.8.1</version>
+        <executions>
+          <execution>
+            <id>copy-flatlaf</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.basedir}</outputDirectory>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>com.formdev</groupId>
+                  <artifactId>flatlaf</artifactId>
+                  <version>${flatlaf.version}</version>
+                  <destFileName>flatlaf.jar</destFileName>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>com.formdev</groupId>
+                  <artifactId>flatlaf-intellij-themes</artifactId>
+                  <version>${flatlaf.version}</version>
+                  <destFileName>flatlaf-intellij-themes.jar</destFileName>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

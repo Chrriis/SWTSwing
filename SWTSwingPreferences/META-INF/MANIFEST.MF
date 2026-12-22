@@ -5,11 +5,27 @@ Bundle-SymbolicName: org.eclipse.swt.swing.preferences;singleton:=true
 Bundle-Version: 1.0.0.qualifier
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Automatic-Module-Name: org.eclipse.swt.swing.preferences
-Bundle-ActivationPolicy: lazy
+Bundle-ActivationPolicy: lazy;exclude:="com.formdev.flatlaf,com.formdev.flatlaf.icons,com.formdev.flatlaf.intellijthemes,com.formdev.flatlaf.intellijthemes.materialthemeuilite,com.formdev.flatlaf.json,com.formdev.flatlaf.resources,com.formdev.flatlaf.themes,com.formdev.flatlaf.ui,com.formdev.flatlaf.util"
+Bundle-ClassPath: .,
+ flatlaf.jar,
+ flatlaf-intellij-themes.jar
+Export-Package: com.formdev.flatlaf;version="3.8.0",
+ com.formdev.flatlaf.icons;version="3.8.0",
+ com.formdev.flatlaf.intellijthemes;version="3.8.0",
+ com.formdev.flatlaf.intellijthemes.materialthemeuilite;version="3.8.0",
+ com.formdev.flatlaf.json;version="3.8.0",
+ com.formdev.flatlaf.resources;version="3.8.0",
+ com.formdev.flatlaf.themes;version="3.8.0",
+ com.formdev.flatlaf.ui;version="3.8.0",
+ com.formdev.flatlaf.util;version="3.8.0"
 Require-Bundle: org.eclipse.swt;bundle-version="3.128.0",
  org.eclipse.ui,
  org.eclipse.core.runtime,
  org.eclipse.equinox.preferences,
+ org.eclipse.e4.ui.css.core,
+ org.eclipse.e4.ui.css.swt.theme,
  org.eclipse.ui.editors;resolution:=optional,
  org.eclipse.jdt.ui;resolution:=optional
-Import-Package: javax.swing
+Import-Package: javax.swing,
+ org.eclipse.e4.core.di.annotations,
+ org.osgi.service.event

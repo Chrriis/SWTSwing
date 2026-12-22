@@ -17,11 +17,21 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>21</maven.compiler.release>
     <swt.version>3.135.0</swt.version>
-    <swtswing.bundle.version>3.133.1.vswtswing</swtswing.bundle.version>
+    <!-- Maven version of the SWTSwing fragment built by Tycho (Bundle-Version 3.135.0.qualifier). -->
+    <swtswing.bundle.version>3.135.0-SNAPSHOT</swtswing.bundle.version>
+    <!-- Qualifier of the native SWT fragment that SWTSwing stands in for. The SWTSwing
+         bundle is built with it (Bundle-Version 3.135.0.v20260819-1952), so it carries
+         the exact version of org.eclipse.swt.gtk.linux.x86_64 in Eclipse 2026-09. -->
+    <swt.replacement.qualifier>v20260819-1952</swt.replacement.qualifier>
+    <!-- Exact Bundle-Version of the replacement jars in SWTSwing/target/replacement/.
+         It must match the version in the target installation's bundles.info.
+         Override with -Dswt.replacement.version=... for other installations. -->
+    <swt.replacement.version>3.135.0.${swt.replacement.qualifier}</swt.replacement.version>
     <tycho.version>5.0.4</tycho.version>
-    <!-- Resolve as Swing so p2 does not require the native GTK or Win32 SWT fragment. -->
+    <!-- The SWTSwing fragment takes the identity of the native GTK fragment, so the
+         build resolves for linux/gtk/x86_64. -->
     <tycho.target.os>linux</tycho.target.os>
-    <tycho.target.ws>swing</tycho.target.ws>
+    <tycho.target.ws>gtk</tycho.target.ws>
     <tycho.target.arch>x86_64</tycho.target.arch>
   </properties>
 
@@ -30,16 +40,6 @@
     <module>SWTSwingPreferences</module>
     <module>SWTSwingTests</module>
   </modules>
-
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>org.eclipse.platform</groupId>
-        <artifactId>org.eclipse.swt.swing</artifactId>
-        <version>${swtswing.bundle.version}</version>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
 
   <repositories>
     <repository>
@@ -64,6 +64,15 @@
         <version>${tycho.version}</version>
         <configuration>
           <pomDependencies>ignore</pomDependencies>
+          <!-- The org.eclipse.swt host IU requires the native fragment of the
+               current environment in its exact version, unless this property is
+               set; SWT's own build uses the same switch. The reactor fragment then
+               stands in for the native one. -->
+          <dependency-resolution>
+            <profileProperties>
+              <org.eclipse.swt.buildtime>true</org.eclipse.swt.buildtime>
+            </profileProperties>
+          </dependency-resolution>
           <environments>
             <environment>
               <os>${tycho.target.os}</os>

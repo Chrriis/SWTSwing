@@ -98,7 +98,5 @@
 	</classpathentry>
 	<classpathentry kind="con" path="org.eclipse.pde.core.requiredPlugins"/>
 	<classpathentry kind="lib" path="lib/swt-compat.jar"/>
-	<classpathentry exported="true" kind="lib" path="flatlaf.jar"/>
-	<classpathentry exported="true" kind="lib" path="flatlaf-intellij-themes.jar"/>
 	<classpathentry kind="output" path="target/classes"/>
 </classpath>

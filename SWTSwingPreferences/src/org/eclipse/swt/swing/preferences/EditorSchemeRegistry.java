@@ -34,7 +34,8 @@ public final class EditorSchemeRegistry {
 
 	/** Loads a scheme and any bundled parent schemes. Missing optional parents use Eclipse defaults. */
 	public static Optional<EditorScheme> load(String lafClassName) {
-		SchemeResource resource = LOOK_AND_FEEL_SCHEMES.get(lafClassName);
+		// Map.of rejects null keys; no selected look and feel means no scheme.
+		SchemeResource resource = lafClassName == null ? null : LOOK_AND_FEEL_SCHEMES.get(lafClassName);
 		if (resource == null) {
 			return Optional.empty();
 		}

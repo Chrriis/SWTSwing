@@ -43,7 +43,50 @@ Use JDK 21 or newer and Maven 3.9.9 or newer (required by Tycho 5.0.4). The bund
 mvn -pl SWTSwing -am -DskipTests package
 ```
 
-Tycho writes the fragment bundle to `SWTSwing/target/org.eclipse.swt.swing-3.133.1.vswtswing.jar`.
+Tycho writes the fragment bundle to `SWTSwing/target/org.eclipse.swt.gtk.linux.x86_64-3.135.0-SNAPSHOT.jar`. The bundle is built with the qualifier of the native GTK fragment (`swt.replacement.qualifier`), so its `Bundle-Version` is `3.135.0.v20260819-1952`.
+
+Replacing the native SWT fragment
+---------------------------------
+
+SWTSwing takes the place of the native SWT fragment (GTK or Win32) instead of defining its own windowing system. The package phase writes drop-in replacements with the exact bundle name and version of the native fragments:
+
+```
+SWTSwing/target/replacement/org.eclipse.swt.gtk.linux.x86_64_3.135.0.v20260819-1952.jar
+SWTSwing/target/replacement/org.eclipse.swt.win32.win32.x86_64_3.135.0.v20260819-1952.jar
+```
+
+To run an installed Eclipse on Swing, overwrite the file of the same name in its `plugins/` folder. No change to `eclipse.ini`, `bundles.info` or the launch arguments (no `-ws swing`) is needed. Keep a copy of the original jar to switch back.
+
+The version must match the native fragment of the target installation (see its `plugins/` folder or `configuration/org.eclipse.equinox.simpleconfigurator/bundles.info`), because the `org.eclipse.swt` host requires its native fragment in that exact version. The default matches Eclipse 2026-09; for another installation pass it on the command line:
+
+```sh
+mvn -pl SWTSwing -am -DskipTests package -Dswt.replacement.version=3.135.0.v20260819-1952
+```
+
+`SWT.getPlatform()` still returns `swing`, while `osgi.ws` stays `gtk` or `win32`.
+
+Installing with the script (Linux)
+----------------------------------
+
+Close Eclipse and run the script with the Eclipse directory, as your normal user:
+
+```sh
+./install.sh /opt/eclipse/2026-09
+```
+
+It runs Maven if the bundles are missing or older than their sources, and uses `sudo` if the Eclipse directory is not writable. It saves the original SWT plug-in in the Eclipse directory, installs the SWTSwing fragment in `plugins/` and the preferences plug-in in `dropins/`, and runs `eclipse -clean -initialize`. Then start Eclipse once as your normal user with `-clean`. To go back, run `./uninstall.sh /opt/eclipse/2026-09` and again start Eclipse once with `-clean`.
+
+Installing the preferences plug-in
+----------------------------------
+
+Build it with `mvn -pl SWTSwing,SWTSwingPreferences -am -DskipTests package`. To update an installation, delete the old `org.eclipse.swt.swing.preferences*.jar` from its `dropins/` folder and copy the newest jar from `SWTSwingPreferences/target/` there. Do not overwrite the old file: Eclipse only checks the folder for added and removed files, and would keep using the cached manifest and `plugin.xml`.
+
+Eclipse theming and editor colors
+---------------------------------
+
+The Eclipse light and dark themes set fixed colors on most widgets, which would hide the Swing look and feel. The SWTSwing preferences plug-in therefore replaces the active Eclipse light or dark theme with one that leaves widget colors to the look and feel. The brightness of the look and feel decides whether the light or the dark Eclipse editor and syntax colors are used. If theming is disabled in **General > Appearance**, a dark look and feel still gets the dark editor colors.
+
+To use the unmodified Eclipse themes, clear **Adapt Eclipse theme and editor colors to the look and feel** in **General > Appearance > SWTSwing** and restart.
 
 SWT snippet launcher
 --------------------

@@ -26,7 +26,8 @@
   <dependencies>
     <dependency>
       <groupId>org.eclipse.platform</groupId>
-      <artifactId>org.eclipse.swt.swing</artifactId>
+      <artifactId>org.eclipse.swt.gtk.linux.x86_64</artifactId>
+      <version>${swtswing.bundle.version}</version>
     </dependency>
   </dependencies>
 
@@ -92,7 +93,7 @@
               <artifactItems>
                 <artifactItem>
                   <groupId>org.eclipse.platform</groupId>
-              <artifactId>org.eclipse.swt.swing</artifactId>
+              <artifactId>org.eclipse.swt.gtk.linux.x86_64</artifactId>
                   <version>${swtswing.bundle.version}</version>
                   <outputDirectory>${project.build.directory}</outputDirectory>
                   <destFileName>SWTSwing.jar</destFileName>

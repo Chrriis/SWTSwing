@@ -11,20 +11,16 @@
 		<relativePath>../pom.xml</relativePath>
 	</parent>
 
-	<artifactId>org.eclipse.swt.swing</artifactId>
-	<version>3.133.1.vswtswing</version>
+	<!-- The fragment carries the identity of the native GTK fragment, so it replaces
+	org.eclipse.swt.gtk.linux.x86_64 in a workspace launch and in an installation.
+	The package phase also writes drop-in replacements for the native fragments to
+	target/replacement/ (see create-replacement-jars below). -->
+	<artifactId>org.eclipse.swt.gtk.linux.x86_64</artifactId>
+	<version>3.135.0-SNAPSHOT</version>
 	<packaging>eclipse-plugin</packaging>
 
 	<name>SWTSwing</name>
 	<description>SWT implementation running on Swing</description>
-
-	<properties>
-		<!-- Look and feel shipped inside the fragment (Bundle-ClassPath) so
-		that -Dswt.swing.laf can name it.
-         FlatLaf loads its UI delegates through its own class loader, which rules out
-		the boot class path. -->
-		<flatlaf.version>3.8</flatlaf.version>
-	</properties>
 
 	<!-- PDE/m2e needs the SWT API baseline on non-Windows workstations.
        Tycho resolves bundle dependencies from the p2 target platform. -->
@@ -39,6 +35,18 @@
 
 	<build>
 		<plugins>
+			<!-- Build the bundle with the qualifier of the native fragment it
+			replaces, so the bundle itself has the exact version that the
+			org.eclipse.swt host and an installation's bundles.info expect. -->
+			<plugin>
+				<groupId>org.eclipse.tycho</groupId>
+				<artifactId>tycho-packaging-plugin</artifactId>
+				<version>${tycho.version}</version>
+				<configuration>
+					<forceContextQualifier>${swt.replacement.qualifier}</forceContextQualifier>
+				</configuration>
+			</plugin>
+
 			<!-- Extract the Maven SWT fragment and use it as the source for the
            non-native compatibility jar. -->
 			<plugin>
@@ -61,44 +69,6 @@
 									<version>${swt.version}</version>
 									<outputDirectory>
 										${project.build.directory}/swt-platform</outputDirectory>
-								</artifactItem>
-							</artifactItems>
-						</configuration>
-					</execution>
-					<execution>
-						<id>copy-flatlaf</id>
-						<phase>process-resources</phase>
-						<goals>
-							<goal>copy</goal>
-						</goals>
-						<configuration>
-							<artifactItems>
-								<artifactItem>
-									<groupId>com.formdev</groupId>
-									<artifactId>flatlaf</artifactId>
-									<version>${flatlaf.version}</version>
-									<destFileName>flatlaf.jar</destFileName>
-									<outputDirectory>
-										${project.build.outputDirectory}</outputDirectory>
-								</artifactItem>
-							</artifactItems>
-						</configuration>
-					</execution>
-					<execution>
-						<id>copy-intellij-themes</id>
-						<phase>process-resources</phase>
-						<goals>
-							<goal>copy</goal>
-						</goals>
-						<configuration>
-							<artifactItems>
-								<artifactItem>
-									<groupId>com.formdev</groupId>
-									<artifactId>flatlaf-intellij-themes</artifactId>
-									<version>${flatlaf.version}</version>
-									<destFileName>flatlaf-intellij-themes.jar</destFileName>
-									<outputDirectory>
-										${project.build.outputDirectory}</outputDirectory>
 								</artifactItem>
 							</artifactItems>
 						</configuration>
@@ -173,6 +143,65 @@
 											name="org/eclipse/swt/internal/opengl/**" />
 									</patternset>
 								</unzip>
+							</target>
+						</configuration>
+					</execution>
+					<!-- Repackage the fragment under the exact name and version of
+					each native SWT fragment. Replacing the jar file in an
+					installation's plugins/ folder is then enough: bundles.info,
+					features and p2 metadata stay valid. -->
+					<execution>
+						<id>create-replacement-jars</id>
+						<phase>package</phase>
+						<goals>
+							<goal>run</goal>
+						</goals>
+						<configuration>
+							<target>
+								<property name="swtswing.bundle.jar"
+									value="${project.build.directory}/${project.build.finalName}.jar" />
+								<property name="swtswing.replacement.work"
+									value="${project.build.directory}/replacement-work" />
+								<property name="swtswing.replacement.dir"
+									value="${project.build.directory}/replacement" />
+								<delete dir="${swtswing.replacement.work}" />
+								<delete dir="${swtswing.replacement.dir}" />
+								<macrodef name="swt-replacement">
+									<attribute name="ws" />
+									<attribute name="os" />
+									<attribute name="arch" />
+									<sequential>
+										<mkdir dir="${swtswing.replacement.work}/@{ws}.@{os}.@{arch}" />
+										<unzip src="${swtswing.bundle.jar}"
+											dest="${swtswing.replacement.work}/@{ws}.@{os}.@{arch}">
+											<patternset includes="META-INF/MANIFEST.MF" />
+										</unzip>
+										<manifest
+											file="${swtswing.replacement.work}/@{ws}.@{os}.@{arch}/META-INF/MANIFEST.MF"
+											mode="update">
+											<attribute name="Bundle-SymbolicName"
+												value="org.eclipse.swt.@{ws}.@{os}.@{arch}; singleton:=true" />
+											<attribute name="Bundle-Version"
+												value="${swt.replacement.version}" />
+											<attribute name="SWT-WS" value="@{ws}" />
+											<attribute name="SWT-OS" value="@{os}" />
+											<attribute name="SWT-Arch" value="@{arch}" />
+											<attribute name="Eclipse-PlatformFilter"
+												value="(&amp; (osgi.ws=@{ws}) (osgi.os=@{os}) (osgi.arch=@{arch}))" />
+											<attribute name="Automatic-Module-Name"
+												value="org.eclipse.swt.@{ws}.@{os}.@{arch}" />
+										</manifest>
+										<mkdir dir="${swtswing.replacement.dir}" />
+										<jar
+											destfile="${swtswing.replacement.dir}/org.eclipse.swt.@{ws}.@{os}.@{arch}_${swt.replacement.version}.jar"
+											manifest="${swtswing.replacement.work}/@{ws}.@{os}.@{arch}/META-INF/MANIFEST.MF">
+											<zipfileset src="${swtswing.bundle.jar}"
+												excludes="META-INF/MANIFEST.MF" />
+										</jar>
+									</sequential>
+								</macrodef>
+								<swt-replacement ws="gtk" os="linux" arch="x86_64" />
+								<swt-replacement ws="win32" os="win32" arch="x86_64" />
 							</target>
 						</configuration>
 					</execution>

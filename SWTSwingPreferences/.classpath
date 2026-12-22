@@ -17,5 +17,7 @@
 			<attribute name="maven.pomderived" value="true"/>
 		</attributes>
 	</classpathentry>
+	<classpathentry kind="lib" path="flatlaf.jar"/>
+	<classpathentry kind="lib" path="flatlaf-intellij-themes.jar"/>
 	<classpathentry kind="output" path="target/classes"/>
 </classpath>

@@ -1,16 +1,16 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: SWTSwing SWT compatibility fragment
-Bundle-SymbolicName: org.eclipse.swt.swing; singleton:=true
-Bundle-Version: 3.133.1.vswtswing
+Bundle-SymbolicName: org.eclipse.swt.gtk.linux.x86_64; singleton:=true
+Bundle-Version: 3.135.0.qualifier
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Fragment-Host: org.eclipse.swt;bundle-version="[3.128.0,4.0.0)"
-Bundle-ClassPath: ., flatlaf.jar, flatlaf-intellij-themes.jar
-SWT-WS: swing
-SWT-OS: any
-SWT-Arch: any
-Eclipse-PlatformFilter: (osgi.ws=swing)
-Automatic-Module-Name: org.eclipse.swt.swing
+Bundle-ClassPath: .
+SWT-WS: gtk
+SWT-OS: linux
+SWT-Arch: x86_64
+Eclipse-PlatformFilter: (& (osgi.ws=gtk) (osgi.os=linux) (osgi.arch=x86_64))
+Automatic-Module-Name: org.eclipse.swt.gtk.linux.x86_64
 Export-Package: org.eclipse.swt,
  org.eclipse.swt.accessibility,
  org.eclipse.swt.awt,
@@ -28,3 +28,5 @@ Export-Package: org.eclipse.swt,
  org.eclipse.swt.program,
  org.eclipse.swt.swtswing,
  org.eclipse.swt.widgets
+DynamicImport-Package: com.formdev.flatlaf,
+ com.formdev.flatlaf.*

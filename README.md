@@ -34,6 +34,8 @@ License
 
 This library is provided under the Eclipse Public License, version 2.0.
 
+The preferences plug-in contains FlatLaf (Apache License 2.0) and themes and editor schemes by other authors. Their licenses are in [SWTSwingPreferences/about_files](SWTSwingPreferences/about_files). Eclipse shows them under **Help > About > Installation Details > Plug-ins > Legal Info**.
+
 Tycho build
 ===========
 

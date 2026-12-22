@@ -15,6 +15,7 @@ package org.eclipse.swt.widgets;
 
  
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.MouseInfo;
 import java.util.ArrayList;
 
@@ -359,11 +360,21 @@ void createHandle () {
 	}
 }
 
+/**
+ * Returns the container that holds the item components. A drop-down menu that is not attached to a
+ * cascade item yet keeps its items in the popup of its JMenu: JMenu forwards add and remove to that
+ * popup, but its own component count stays 0.
+ */
+Container getItemContainer () {
+	return handle instanceof JMenu ? ((JMenu)handle).getPopupMenu() : handle;
+}
+
 void createItem (MenuItem item, int index) {
-	int count = handle.getComponentCount();
+	Container container = getItemContainer();
+	int count = container.getComponentCount();
 	if (!(0 <= index && index <= count)) error (SWT.ERROR_INVALID_RANGE);
 	display.addMenuItem (item);
-	handle.add(item.handle, index);
+	container.add(item.handle, index);
 //	handle.invalidate();
 //	handle.validate();
 //	handle.repaint();
@@ -401,7 +412,7 @@ void createWidget () {
 
 void destroyItem (MenuItem item) {
 	java.awt.Component comp = item.handle.getParent();
-	handle.remove(item.handle);
+	getItemContainer().remove(item.handle);
 	if(comp instanceof JPopupMenu) {
 		((JPopupMenu)comp).pack();
 	}
@@ -550,10 +561,11 @@ public MenuItem getItem (int index) {
 	checkWidget ();
 	if(index < 0) error (SWT.ERROR_INVALID_RANGE);
 	int result = 0;
-	int count = handle.getComponentCount();
+	Container container = getItemContainer();
+	int count = container.getComponentCount();
 	if(index > count) error (SWT.ERROR_INVALID_RANGE);
 	for(int i=0; i<count; i++) {
-		MenuItem item = display.getMenuItem ((JComponent)handle.getComponent(i));
+		MenuItem item = display.getMenuItem ((JComponent)container.getComponent(i));
 		if(item != null) {
 			if(result == index) return item;
 			result++;
@@ -575,10 +587,11 @@ public MenuItem getItem (int index) {
  */
 public int getItemCount () {
 	checkWidget ();
-	int count = handle.getComponentCount();
+	Container container = getItemContainer();
+	int count = container.getComponentCount();
 	int result = 0;
 	for(int i=0; i<count; i++) {
-		MenuItem item = display.getMenuItem ((JComponent)handle.getComponent(i));
+		MenuItem item = display.getMenuItem ((JComponent)container.getComponent(i));
 		if(item != null) {
 			result++;
 		}
@@ -604,10 +617,11 @@ public int getItemCount () {
  */
 public MenuItem [] getItems () {
 	checkWidget ();
-	int count = handle.getComponentCount();
+	Container container = getItemContainer();
+	int count = container.getComponentCount();
 	java.util.List<MenuItem> arrayList = new ArrayList<>(count);
 	for(int i=0; i<count; i++) {
-		MenuItem item = display.getMenuItem ((JComponent)handle.getComponent(i));
+		MenuItem item = display.getMenuItem ((JComponent)container.getComponent(i));
 		if(item != null) {
 			arrayList.add(item);
 		}
@@ -793,9 +807,10 @@ public int indexOf (MenuItem item) {
 	if (item == null) error (SWT.ERROR_NULL_ARGUMENT);
 	if (item.isDisposed()) error(SWT.ERROR_INVALID_ARGUMENT);
 	if (item.parent != this) return -1;
-	int componentCount = handle.getComponentCount();
+	Container container = getItemContainer();
+	int componentCount = container.getComponentCount();
 	for(int i=0; i<componentCount; i++) {
-		if(handle.getComponent(i) == item.handle) {
+		if(container.getComponent(i) == item.handle) {
 			return i;
 		}
 	}

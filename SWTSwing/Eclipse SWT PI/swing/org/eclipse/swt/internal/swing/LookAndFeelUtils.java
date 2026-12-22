@@ -150,6 +150,8 @@ public class LookAndFeelUtils {
 			return UIManager.getColor("textHighlight");
 		case SWT.COLOR_LIST_SELECTION_TEXT:
 			return UIManager.getColor("textHighlightText");
+		case SWT.COLOR_LINK_FOREGROUND:
+			return UIManager.getColor("Component.linkColor");
 		case SWT.COLOR_INFO_FOREGROUND:
 			return UIManager.getColor("infoText");
 		case SWT.COLOR_INFO_BACKGROUND:

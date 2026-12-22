@@ -187,7 +187,12 @@ public class Utils {
 		if(darkProperty != null) {
 			return Boolean.parseBoolean(darkProperty);
 		}
-		return javax.swing.UIManager.getLookAndFeel().getClass().getName().contains("Dark");
+		java.awt.Color background = javax.swing.UIManager.getColor("Panel.background");
+		if(background == null) {
+			return javax.swing.UIManager.getLookAndFeel().getClass().getName().contains("Dark");
+		}
+		// Many dark look and feels, such as Dracula or Nord, do not have "Dark" in their name.
+		return background.getRed() * 299 + background.getGreen() * 587 + background.getBlue() * 114 < 128000;
 	}
 	
 	public static void installDefaultLookAndFeel() {

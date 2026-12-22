@@ -11,6 +11,14 @@
             name="SWTSwing">
       </page>
    </extension>
+   <extension
+         id="org.eclipse.swt.swing.preferences.theme"
+         point="org.eclipse.e4.workbench.model">
+      <processor
+            apply="always"
+            beforefragment="true"
+            class="org.eclipse.swt.swing.preferences.LookAndFeelTheme"/>
+   </extension>
    <extension point="org.eclipse.ui.startup">
       <startup class="org.eclipse.swt.swing.preferences.SWTSwingFontStartup"/>
       <startup class="org.eclipse.swt.swing.preferences.EditorColorStartup"/>

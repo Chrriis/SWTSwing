@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
+import org.eclipse.core.runtime.Platform;
 import org.eclipse.jdt.ui.PreferenceConstants;
 import org.eclipse.jdt.ui.text.IJavaColorConstants;
 import org.eclipse.jface.preference.IPreferenceStore;
@@ -34,6 +35,18 @@ public final class EditorColorOverlay {
 	EditorColorOverlay(IPreferenceStore editorStore, IPreferenceStore javaStore) {
 		this.editorStore = editorStore;
 		this.javaStore = javaStore;
+	}
+
+	/** Returns the store that editors listen to for the given bundle, or null if there is none. Both bundles are optional. */
+	static IPreferenceStore getStore(String bundleName) {
+		if (Platform.getBundle(bundleName) == null) {
+			return null;
+		}
+		return switch (bundleName) {
+		case "org.eclipse.ui.editors" -> EditorsUI.getPreferenceStore();
+		case "org.eclipse.jdt.ui" -> PreferenceConstants.getPreferenceStore();
+		default -> null;
+		};
 	}
 
 	public void apply(EditorScheme scheme) {
@@ -146,11 +159,15 @@ public final class EditorColorOverlay {
 		Map<String, Snapshot> storeSnapshots = snapshots.computeIfAbsent(store, ignored -> new HashMap<>());
 		Snapshot snapshot = storeSnapshots.computeIfAbsent(key,
 				ignored -> new Snapshot(defaultValue, store.isDefault(key), store.getString(key)));
+		String oldValue = store.getString(key);
 		applying = true;
 		try {
 			store.setDefault(key, value);
 			if (snapshot.wasDefault()) {
-				store.setToDefault(key);
+				// Changed defaults are not announced; editors that are already open need the event.
+				if (!oldValue.equals(value)) {
+					store.firePropertyChangeEvent(key, oldValue, value);
+				}
 			} else {
 				store.setValue(key, value);
 			}

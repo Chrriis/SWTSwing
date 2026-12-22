@@ -117,6 +117,7 @@ public class SWTSwingPreferencePage extends PreferencePage implements IWorkbench
 	private Label scaleSummary;
 	private Label activeLookAndFeel;
 	private Button useEditorScheme;
+	private Button useLookAndFeelTheme;
 	private boolean pendingUseEditorScheme;
 	private boolean resetEditorSchemePreference;
 
@@ -166,6 +167,13 @@ public class SWTSwingPreferencePage extends PreferencePage implements IWorkbench
 			}
 		});
 		updateEditorSchemeAvailability();
+
+		useLookAndFeelTheme = new Button(composite, SWT.CHECK);
+		useLookAndFeelTheme.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 2, 1));
+		useLookAndFeelTheme.setText("Adapt Eclipse theme and editor colors to the look and feel");
+		useLookAndFeelTheme.setToolTipText("The look and feel decides whether light or dark Eclipse colors are used, "
+				+ "and replaces the widget colors of the Eclipse light and dark themes.");
+		useLookAndFeelTheme.setSelection(preferences.getBoolean(LookAndFeelTheme.USE_LOOK_AND_FEEL_THEME, true));
 
 		new Label(composite, SWT.NONE).setText("Java2D scale:");
 		java2dScale = new Text(composite, SWT.BORDER);
@@ -246,6 +254,7 @@ public class SWTSwingPreferencePage extends PreferencePage implements IWorkbench
 			pendingUseEditorScheme = true;
 			resetEditorSchemePreference = true;
 			useEditorScheme.setSelection(true);
+			useLookAndFeelTheme.setSelection(true);
 			combo.select(0);
 			java2dScale.setText(getSystemScaleOrAuto(JAVA2D_SCALE));
 			flatlafScale.setText(getSystemScaleOrAuto(FLATLAF_SCALE));
@@ -278,6 +287,8 @@ public class SWTSwingPreferencePage extends PreferencePage implements IWorkbench
 		boolean oldUseEditorScheme = preferences.getBoolean(USE_EDITOR_SCHEME, true);
 		boolean desiredUseEditorScheme = resetEditorSchemePreference || pendingUseEditorScheme;
 		boolean schemeChanged = oldUseEditorScheme != desiredUseEditorScheme;
+		boolean themeChanged = preferences.getBoolean(LookAndFeelTheme.USE_LOOK_AND_FEEL_THEME, true)
+				!= useLookAndFeelTheme.getSelection();
 		boolean java2dScaleChanged = !Objects.equals(java2dValue, preferences.get(JAVA2D_SCALE, null));
 		boolean flatlafScaleChanged = !Objects.equals(flatlafValue, preferences.get(FLATLAF_SCALE, null));
 		boolean lafChangesEditorScheme = lookAndFeelChanged
@@ -300,6 +311,7 @@ public class SWTSwingPreferencePage extends PreferencePage implements IWorkbench
 		} else {
 			preferences.put(LOOK_AND_FEEL, selected);
 		}
+		preferences.putBoolean(LookAndFeelTheme.USE_LOOK_AND_FEEL_THEME, useLookAndFeelTheme.getSelection());
 		preferences.put(JAVA2D_SCALE, java2dValue);
 		preferences.put(FLATLAF_SCALE, flatlafValue);
 		if (resetEditorSchemePreference) {
@@ -324,10 +336,14 @@ public class SWTSwingPreferencePage extends PreferencePage implements IWorkbench
 			return false;
 		}
 		setErrorMessage(null);
+		if (lookAndFeelChanged) {
+			LookAndFeelTheme.lookAndFeelChanged();
+		}
 		resetEditorSchemePreference = false;
-		boolean restartRequired = java2dScaleChanged || flatlafScaleChanged || schemeChanged || lafChangesEditorScheme;
+		boolean restartRequired = java2dScaleChanged || flatlafScaleChanged || schemeChanged || lafChangesEditorScheme
+				|| themeChanged;
 		if (restartRequired && MessageDialog.openQuestion(getShell(), "SWTSwing",
-				"The look and feel is applied now. Scale and editor-scheme changes take effect after an Eclipse restart. Restart now?")) {
+				"The look and feel is applied now. Scale, editor-scheme and theme-adaptation changes take effect after an Eclipse restart. Restart now?")) {
 			Display.getCurrent().asyncExec(() -> PlatformUI.getWorkbench().restart());
 		}
 		return true;
@@ -436,7 +452,7 @@ public class SWTSwingPreferencePage extends PreferencePage implements IWorkbench
 		return value == null || value.isBlank() ? null : value.trim();
 	}
 
-	/** The SWTSwing fragment, including flatlaf.jar, is visible through the SWT host bundle's class loader. */
+	/** Checks through the SWT host bundle's class loader, which sees the SWTSwing fragment and, through its dynamic import, the FlatLaf packages exported by this bundle. */
 	private static boolean isAvailable(String className) {
 		try {
 			Class.forName(className, false, Display.class.getClassLoader());

@@ -42,7 +42,15 @@ public final class EditorColorStartup implements IStartup, IWorkbenchListener {
 
 	@Override
 	public void earlyStartup() {
-		if (!isSWTSwing() || Platform.getBundle(EDITORS_BUNDLE) == null
+		if (!isSWTSwing()) {
+			return;
+		}
+		try {
+			runOnDisplay(PlatformUI.getWorkbench().getDisplay(), LookAndFeelTheme::applyDarkDefaultsWithoutTheming);
+		} catch (RuntimeException | LinkageError e) {
+			log(IStatus.ERROR, "Could not apply dark editor colors.", e);
+		}
+		if (Platform.getBundle(EDITORS_BUNDLE) == null
 				|| Platform.getBundle(JDT_UI_BUNDLE) == null) {
 			return;
 		}
@@ -180,7 +188,7 @@ public final class EditorColorStartup implements IStartup, IWorkbenchListener {
 		}
 	}
 
-	private static boolean isSWTSwing() {
+	static boolean isSWTSwing() {
 		try {
 			Class.forName("org.eclipse.swt.swtswing.SWT_Swing", false, Display.class.getClassLoader());
 			return true;
